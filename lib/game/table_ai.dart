@@ -54,4 +54,9 @@ class TableAI {
     }
     return null;
   }
+
+  SelfKongOption? chooseSelfKong(List<SelfKongOption> options) {
+    if (options.isEmpty) return null;
+    return options.first;
+  }
 }

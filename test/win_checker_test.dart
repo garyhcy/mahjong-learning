@@ -15,14 +15,14 @@ void main() {
     );
   });
 
-  test('seven pairs wins', () {
+  test('seven pairs is not valid under Hong Kong rules', () {
     expect(
       isWinningHand([
         'm1', 'm1', 'm2', 'm2', 'm3', 'm3',
         'p1', 'p1', 'p2', 'p2', 's3', 's3',
         'east', 'east',
       ]),
-      isTrue,
+      isFalse,
     );
   });
 

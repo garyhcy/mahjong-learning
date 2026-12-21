@@ -57,15 +57,14 @@ class AllLeaderboardPage extends StatelessWidget {
                 }
                 if (snapshot.hasError) {
                   return Center(
-                      child: Text('Load failed: \${snapshot.error}',
+                      child: Text('Load failed: ${snapshot.error}',
                           style: GoogleFonts.nunito(
                               fontSize: 13, color: Colors.redAccent)));
                 }
                 final docs = snapshot.data?.docs ?? [];
-                // 過濾掉舊的 Firestore fake_ 文檔（本地合併後不再寫入，殘留者忽略）
+                // Ignore legacy fake_ documents if any still exist in Firestore.
                 final realDocs =
                     docs.where((d) => !d.id.startsWith('fake_')).toList();
-                // 合併真實玩家 + 假玩家 + 自己（共用 helper）
                 final entries = generateAndMergeLeaderboard(
                   region: region,
                   realDocs: realDocs,
@@ -75,12 +74,20 @@ class AllLeaderboardPage extends StatelessWidget {
                   userXp: userXp,
                   myPlayerId: myPlayerId,
                 );
+                if (entries.isEmpty) {
+                  return Center(
+                    child: Text(
+                      AppI18n.t('community.noRegionPlayers'),
+                      style: GoogleFonts.nunito(color: const Color(0xFF9E9E9E)),
+                    ),
+                  );
+                }
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
                       if (entries.length >= 3) _buildPodium(entries),
-                      const SizedBox(height: 20),
+                      if (entries.length >= 3) const SizedBox(height: 20),
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 8),

@@ -5,15 +5,23 @@ class TileSet {
   static const List<String> suits = ['m', 's', 'p'];
   static const List<String> winds = ['east', 'south', 'west', 'north'];
   static const List<String> dragons = ['red', 'green', 'white'];
-  static const List<String> flowers = [
+  static const List<String> plantFlowers = [
     'f_plum',
     'f_orchid',
     'f_chrys',
     'f_bamboo',
+  ];
+
+  static const List<String> seasonFlowers = [
     'f_spring',
     'f_summer',
     'f_autumn',
     'f_winter',
+  ];
+
+  static const List<String> flowers = [
+    ...plantFlowers,
+    ...seasonFlowers,
   ];
 
   static final List<String> allTileCodes = [
@@ -29,6 +37,20 @@ class TileSet {
   ];
 
   static bool isFlower(String code) => flowers.contains(code);
+
+  static bool isPlantFlower(String code) => plantFlowers.contains(code);
+
+  static bool isSeasonFlower(String code) => seasonFlowers.contains(code);
+
+  static bool hasAllPlants(Iterable<String> owned) {
+    final set = owned.toSet();
+    return plantFlowers.every(set.contains);
+  }
+
+  static bool hasAllSeasons(Iterable<String> owned) {
+    final set = owned.toSet();
+    return seasonFlowers.every(set.contains);
+  }
 
   static bool isHonor(String code) =>
       winds.contains(code) || dragons.contains(code);
@@ -50,8 +72,22 @@ class TileSet {
   static bool isTerminalOrHonor(String code) =>
       isTerminal(code) || isHonor(code);
 
-  /// Seat flower mapping used by Gary's rules: East plum, South orchid,
-  /// West chrysanthemum, North bamboo.
+  /// Seat flower mapping (1=East, 2=South, 3=West, 4=North):
+  /// each seat matches one plant flower and one season flower.
+  static Set<String> seatFlowersFor(String seatWind) {
+    switch (seatWind) {
+      case 'east':
+        return const {'f_plum', 'f_spring'};
+      case 'south':
+        return const {'f_orchid', 'f_summer'};
+      case 'west':
+        return const {'f_chrys', 'f_autumn'};
+      default:
+        return const {'f_bamboo', 'f_winter'};
+    }
+  }
+
+  /// Primary plant flower for [seatWind], kept for legacy callers.
   static String seatFlowerFor(String seatWind) {
     switch (seatWind) {
       case 'east':

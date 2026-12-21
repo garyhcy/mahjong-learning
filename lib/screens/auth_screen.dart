@@ -61,10 +61,10 @@ class _AuthScreenState extends State<AuthScreen> {
         await FirebaseService.signIn(email, password);
         AnalyticsService.instance.log('login', {'method': 'email'});
       } else {
-        // Sign up — generate OTP and move to OTP screen.
+        // Sign up — Firebase Auth immediately signs in the new account,
+        // switching AuthGate away from AuthScreen. Guard mounted before setState.
         final code = await FirebaseService.signUp(email, password);
-        // In production a Cloud Function would email this. For now surface
-        // it as a hint in debug/web test contexts only.
+        if (!mounted) return;
         if (kDebugMode || kIsWeb) {
           _demoOtpHint = code;
         }
@@ -74,13 +74,17 @@ class _AuthScreenState extends State<AuthScreen> {
         });
       }
     } on FirebaseAuthException catch (e) {
-      setState(() {
-        _errorMessage = _mapAuthError(e.code);
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = _mapAuthError(e.code);
+        });
+      }
     } catch (_) {
-      setState(() {
-        _errorMessage = AppI18n.t('auth.unexpected');
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = AppI18n.t('auth.unexpected');
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

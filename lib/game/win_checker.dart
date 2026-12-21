@@ -12,21 +12,34 @@ class HandSet {
 class HandDecomposition {
   final String pair;
   final List<HandSet> sets;
-  final bool sevenPairs;
   final bool thirteenOrphans;
 
   const HandDecomposition({
     required this.pair,
     required this.sets,
-    this.sevenPairs = false,
     this.thirteenOrphans = false,
   });
 }
 
 /// Returns true when [concealed] plus [meldCount] exposed sets forms a complete
 /// 14-tile hand. Kongs count as one set (three structural tiles).
+///
+/// Follows Gary's Hong Kong Mahjong rules (standard 4 sets + 1 pair, or
+/// Thirteen Orphans; Seven Pairs is not a valid hand).
 bool isWinningHand(List<String> concealed, {int meldCount = 0}) =>
     decomposeHands(concealed, meldCount: meldCount).isNotEmpty;
+
+/// Returns true when [concealed] is a complete 14-tile Thirteen Orphans hand.
+bool isThirteenOrphansHand(List<String> concealed) {
+  if (concealed.length != 14) return false;
+  if (concealed.any(TileSet.isFlower)) return false;
+  final counts = <String, int>{for (final t in TileSet.allTileCodes) t: 0};
+  for (final tile in concealed) {
+    if (!counts.containsKey(tile)) return false;
+    counts[tile] = counts[tile]! + 1;
+  }
+  return _isThirteenOrphans(counts);
+}
 
 /// All unique structural decompositions of a complete hand.
 List<HandDecomposition> decomposeHands(
@@ -55,9 +68,6 @@ List<HandDecomposition> decomposeHands(
       thirteenOrphans: true,
     ));
   }
-  if (meldCount == 0 && _isSevenPairs(counts)) {
-    result.add(const HandDecomposition(pair: '', sets: [], sevenPairs: true));
-  }
 
   final setsNeeded = 4 - meldCount;
   for (final pair in TileSet.allTileCodes) {
@@ -72,21 +82,6 @@ List<HandDecomposition> decomposeHands(
   }
 
   return result;
-}
-
-bool _isSevenPairs(Map<String, int> counts) {
-  var pairs = 0;
-  var singles = 0;
-  for (final count in counts.values) {
-    if (count == 0) continue;
-    if (count % 2 == 0) {
-      pairs += count ~/ 2;
-    } else {
-      pairs += count ~/ 2;
-      singles++;
-    }
-  }
-  return pairs == 7 && singles == 0;
 }
 
 bool _isThirteenOrphans(Map<String, int> counts) {

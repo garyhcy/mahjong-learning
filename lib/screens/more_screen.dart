@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../providers/game_state.dart';
 import '../widgets/mascot_widget.dart';
 import '../services/app_i18n.dart';
@@ -360,19 +362,21 @@ class _MoreScreenState extends State<MoreScreen> {
               const SizedBox(height: 8),
               _settingsCard([
                 _settingsRow(Icons.info_rounded, AppI18n.t('settings.version'),
-                    subtitle: '1.0.0 (Beta)'),
+                    subtitle: '1.0.1'),
                 _settingsDivider(),
                 _settingsRow(Icons.description_rounded, AppI18n.t('settings.termsOfService'),
-                    onTap: () {}),
+                    onTap: () => _openExternalUrl(
+                        'https://garyhcy.github.io/mahjong-learning/legal/terms.html')),
                 _settingsDivider(),
                 _settingsRow(Icons.privacy_tip_rounded, AppI18n.t('settings.privacyPolicy'),
-                    onTap: () {}),
+                    onTap: () => _openExternalUrl(
+                        'https://garyhcy.github.io/mahjong-learning/legal/privacy.html')),
                 _settingsDivider(),
                 _settingsRow(Icons.help_rounded, AppI18n.t('settings.helpSupport'),
-                    onTap: () {}),
+                    onTap: () => _showSupportDialog(isFeedback: false)),
                 _settingsDivider(),
                 _settingsRow(Icons.feedback_rounded, AppI18n.t('settings.sendFeedback'),
-                    onTap: () {}),
+                    onTap: () => _showSupportDialog(isFeedback: true)),
               ]),
               const SizedBox(height: 20),
 
@@ -1182,6 +1186,75 @@ class _MoreScreenState extends State<MoreScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  Future<void> _openExternalUrl(String url) async {
+    final uri = Uri.parse(url);
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(url)),
+      );
+    }
+  }
+
+  void _showSupportDialog({required bool isFeedback}) {
+    const email = 'ludi.gameandteach@gmail.com';
+    final isZh = AppI18n.current == DisplayLang.zh;
+    final title = isFeedback
+        ? AppI18n.t('settings.sendFeedback')
+        : AppI18n.t('settings.helpSupport');
+    final body = isFeedback
+        ? (isZh
+            ? '歡迎把建議、規則疑問或問題發送至：\n$email'
+            : 'Share suggestions, rules questions, or bug reports with us at:\n$email')
+        : (isZh
+            ? '如需帳戶或訂閱協助，請聯絡我們的支援團隊：\n$email'
+            : 'Need help with your account, lessons, or subscription? Contact us at:\n$email');
+    final subject = isFeedback ? 'Ludi Feedback' : 'Ludi Support';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(title, style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
+        content: Text(body, style: GoogleFonts.nunito(color: const Color(0xFF616161))),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(const ClipboardData(text: email));
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(isZh ? '已複製支援電郵' : 'Support email copied'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+            child: Text(
+              AppI18n.t('community.copy'),
+              style: GoogleFonts.nunito(color: const Color(0xFF4CAF50), fontWeight: FontWeight.w700),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _openExternalUrl('mailto:$email?subject=${Uri.encodeComponent(subject)}');
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF4CAF50),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: Text(
+              isZh ? '發送電郵' : 'Email Us',
+              style: GoogleFonts.nunito(color: Colors.white, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -3,8 +3,37 @@ import 'dart:math';
 import 'faan_calculator.dart';
 import 'meld.dart';
 import 'tile_set.dart';
+import 'win_checker.dart';
 
 enum TablePhase { playing, awaitingClaim, finished }
+
+enum SelfKongKind { concealed, added }
+
+enum BaoReason { twelveTiles, bigThreeDragons, robbingKong }
+
+class BaoLiability {
+  final int beneficiary;
+  final int payer;
+  final BaoReason reason;
+
+  const BaoLiability({
+    required this.beneficiary,
+    required this.payer,
+    required this.reason,
+  });
+}
+
+class SelfKongOption {
+  final int player;
+  final SelfKongKind kind;
+  final String tile;
+
+  const SelfKongOption({
+    required this.player,
+    required this.kind,
+    required this.tile,
+  });
+}
 
 class TablePlayer {
   final int seatIndex;
@@ -29,6 +58,7 @@ class ClaimOption {
   final MeldKind? meld;
   final List<String> tiles;
   final bool isWin;
+  final bool isRobbingKong;
   final WinScore? score;
 
   const ClaimOption({
@@ -36,6 +66,7 @@ class ClaimOption {
     this.meld,
     this.tiles = const [],
     this.isWin = false,
+    this.isRobbingKong = false,
     this.score,
   });
 }
@@ -62,9 +93,24 @@ class TableEngine {
   int? winnerIndex;
   bool isDraw = false;
   bool selfDraw = false;
+  bool isRobbingKongWin = false;
   String? winningTile;
   WinScore? winScore;
+
+  /// Table-wide active bao liability ("包後不包先": latest valid trigger wins).
+  BaoLiability? activeBao;
+
+  /// When non-null at finish, this single player pays the full self-draw total
+  /// (either via 12-tile / Big 3 Dragons bao on self-draw, or via robbing kong).
+  int? responsiblePayer;
+  BaoReason? settledBaoReason;
+
   String? _lastDrawn;
+  int _kongChain = 0;
+  bool _drewLastWallTile = false;
+  bool _isFirstEastTurn = true;
+  bool _isFirstEastDiscard = false;
+  SelfKongOption? _pendingSelfKong;
 
   bool _canDiscard = false;
   final List<String> _log = [];
@@ -72,6 +118,9 @@ class TableEngine {
   List<String> get log => List.unmodifiable(_log);
   int get dealerIndex => playerIsDealer ? 0 : 1;
   String get roundWind => 'east';
+  int get kongChain => _kongChain;
+  bool get drewLastWallTile => _drewLastWallTile;
+  SelfKongOption? get pendingSelfKong => _pendingSelfKong;
 
   bool get canCurrentDiscard => _canDiscard && phase == TablePhase.playing;
   TablePlayer get current => players[currentPlayer];
@@ -94,11 +143,22 @@ class TableEngine {
     pendingClaims.clear();
     phase = TablePhase.playing;
     isDraw = false;
+    selfDraw = false;
+    isRobbingKongWin = false;
     winnerIndex = null;
     winScore = null;
     winningTile = null;
     lastDiscard = null;
     lastDiscarder = null;
+    activeBao = null;
+    responsiblePayer = null;
+    settledBaoReason = null;
+    _lastDrawn = null;
+    _kongChain = 0;
+    _drewLastWallTile = false;
+    _isFirstEastTurn = true;
+    _isFirstEastDiscard = false;
+    _pendingSelfKong = null;
 
     for (var round = 0; round < 13; round++) {
       for (final p in players) {
@@ -112,7 +172,7 @@ class TableEngine {
 
     currentPlayer = dealerIndex;
     _drawForPlayer(currentPlayer);
-    _canDiscard = true;
+    _canDiscard = phase == TablePhase.playing;
     _log
       ..clear()
       ..add('East opens the table. Your turn.');
@@ -124,8 +184,12 @@ class TableEngine {
   /// Draws for the current player at the start of their turn.
   void drawForCurrent() {
     if (phase != TablePhase.playing) return;
+    _kongChain = 0;
+    _drewLastWallTile = false;
     _drawForPlayer(currentPlayer);
-    _canDiscard = true;
+    if (phase == TablePhase.playing) {
+      _canDiscard = true;
+    }
   }
 
   void _drawForPlayer(int index) {
@@ -136,24 +200,38 @@ class TableEngine {
     final player = players[index];
     final tile = wall.removeAt(0);
     player.hand.add(tile);
-    _replaceFlowers(player);
+    final replacement = _replaceFlowers(player);
+    if (phase == TablePhase.finished) return;
+    _lastDrawn = replacement.lastNonFlower ?? tile;
+    _drewLastWallTile = wall.isEmpty;
     player.hand.sort(TileSet.compare);
-    _lastDrawn = player.hand.last;
   }
 
-  void _replaceFlowers(TablePlayer player) {
+  ({int replacedCount, String? lastNonFlower}) _replaceFlowers(
+    TablePlayer player,
+  ) {
     var safety = 0;
+    var replaced = 0;
+    String? lastNonFlower;
     while (safety++ < 20) {
       final flowerIndex = player.hand.indexWhere(TileSet.isFlower);
-      if (flowerIndex < 0) return;
+      if (flowerIndex < 0) {
+        return (replacedCount: replaced, lastNonFlower: lastNonFlower);
+      }
       final flower = player.hand.removeAt(flowerIndex);
       player.flowers.add(flower);
+      replaced++;
       if (wall.isEmpty) {
         _finishDraw();
-        return;
+        return (replacedCount: replaced, lastNonFlower: lastNonFlower);
       }
-      player.hand.add(wall.removeLast());
+      final nextTile = wall.removeLast();
+      player.hand.add(nextTile);
+      if (!TileSet.isFlower(nextTile)) {
+        lastNonFlower = nextTile;
+      }
     }
+    return (replacedCount: replaced, lastNonFlower: lastNonFlower);
   }
 
   void _finishDraw() {
@@ -162,6 +240,172 @@ class TableEngine {
     winnerIndex = null;
     _canDiscard = false;
     _log.add('The wall is empty. This hand is a draw.');
+  }
+
+  /// Legal concealed kongs and added kongs available to [player] on their turn.
+  List<SelfKongOption> availableSelfKongs(int player) {
+    if (phase != TablePhase.playing || player != currentPlayer || !_canDiscard) {
+      return const [];
+    }
+    if (wall.isEmpty) return const [];
+    final p = players[player];
+    final counts = <String, int>{};
+    for (final t in p.hand) {
+      counts[t] = (counts[t] ?? 0) + 1;
+    }
+    final options = <SelfKongOption>[];
+    for (final entry in counts.entries) {
+      if (entry.value == 4) {
+        options.add(
+          SelfKongOption(
+            player: player,
+            kind: SelfKongKind.concealed,
+            tile: entry.key,
+          ),
+        );
+      }
+    }
+    for (final meld in p.melds) {
+      if (meld.kind == MeldKind.pong &&
+          meld.tiles.isNotEmpty &&
+          (counts[meld.tiles.first] ?? 0) >= 1) {
+        options.add(
+          SelfKongOption(
+            player: player,
+            kind: SelfKongKind.added,
+            tile: meld.tiles.first,
+          ),
+        );
+      }
+    }
+    return options;
+  }
+
+  /// Declares a concealed kong or added kong for [option.player]. Opens a
+  /// robbing-kong window if any opponent can legally rob it; otherwise
+  /// completes the kong and draws a replacement tile immediately.
+  bool declareSelfKong(SelfKongOption option) {
+    final legal = availableSelfKongs(option.player).any(
+      (o) => o.kind == option.kind && o.tile == option.tile,
+    );
+    if (!legal) return false;
+
+    // Rule 6.7 & 6.8: East declaring a concealed kong cancels Heavenly/Earthly.
+    if (option.player == dealerIndex && _isFirstEastTurn) {
+      _isFirstEastTurn = false;
+    }
+
+    final robClaims = _robbingKongClaimsFor(option);
+    if (robClaims.isNotEmpty) {
+      _pendingSelfKong = option;
+      lastDiscard = option.tile;
+      lastDiscarder = option.player;
+      _canDiscard = false;
+      pendingClaims
+        ..clear()
+        ..addAll(robClaims);
+      phase = TablePhase.awaitingClaim;
+      final seat = players[option.player].seatWind.toUpperCase();
+      _log.add('$seat declares kong (${_tileLabel(option.tile)}).');
+      return true;
+    }
+
+    _completeSelfKong(option);
+    return true;
+  }
+
+  List<ClaimOption> _robbingKongClaimsFor(SelfKongOption option) {
+    final claims = <ClaimOption>[];
+    for (final p in players) {
+      if (p.seatIndex == option.player) continue;
+      final wouldWin = [...p.hand, option.tile];
+      // Rule 1.9: normal hands can only rob an added kong; Thirteen Orphans
+      // can also rob a concealed kong.
+      if (option.kind == SelfKongKind.concealed) {
+        if (p.melds.isNotEmpty || !isThirteenOrphansHand(wouldWin)) {
+          continue;
+        }
+      }
+      final score = scoreWin(
+        concealed: wouldWin,
+        melds: p.melds,
+        flowers: p.flowers,
+        seatWind: p.seatWind,
+        roundWind: roundWind,
+        selfDraw: false,
+        winningTile: option.tile,
+        isRobbingKong: true,
+        allowFlowerWin: false,
+      );
+      if (score != null) {
+        claims.add(
+          ClaimOption(
+            player: p.seatIndex,
+            isWin: true,
+            isRobbingKong: true,
+            tiles: [option.tile],
+            score: score,
+          ),
+        );
+      }
+    }
+    claims.sort(
+      (a, b) => _distance(option.player, a.player)
+          .compareTo(_distance(option.player, b.player)),
+    );
+    return claims;
+  }
+
+  void _completeSelfKong(SelfKongOption option) {
+    final p = players[option.player];
+    if (option.kind == SelfKongKind.concealed) {
+      for (var i = 0; i < 4; i++) {
+        p.hand.remove(option.tile);
+      }
+      p.melds.add(
+        Meld(
+          kind: MeldKind.kong,
+          tiles: List.filled(4, option.tile),
+          concealed: true,
+          fromPlayer: null,
+        ),
+      );
+      _log.add(
+        '${p.seatWind.toUpperCase()} declares concealed kong (${_tileLabel(option.tile)}).',
+      );
+    } else {
+      p.hand.remove(option.tile);
+      final idx = p.melds.indexWhere(
+        (m) =>
+            m.kind == MeldKind.pong &&
+            m.tiles.isNotEmpty &&
+            m.tiles.first == option.tile,
+      );
+      if (idx >= 0) {
+        final existing = p.melds[idx];
+        p.melds[idx] = Meld(
+          kind: MeldKind.kong,
+          tiles: List.filled(4, option.tile),
+          concealed: false,
+          fromPlayer: existing.fromPlayer,
+        );
+      }
+      _log.add(
+        '${p.seatWind.toUpperCase()} adds kong (${_tileLabel(option.tile)}).',
+      );
+    }
+
+    lastDiscard = null;
+    lastDiscarder = null;
+    pendingClaims.clear();
+    currentPlayer = option.player;
+    phase = TablePhase.playing;
+    _canDiscard = false;
+    _kongChain++;
+    _drawReplacement(p);
+    if (phase == TablePhase.playing) {
+      _canDiscard = true;
+    }
   }
 
   /// Discards [tile] for [player]. Returns false when the move is illegal.
@@ -176,6 +420,13 @@ class TableEngine {
     lastDiscard = tile;
     lastDiscarder = player;
     _canDiscard = false;
+    _kongChain = 0;
+    _drewLastWallTile = false;
+
+    final isEarthlyWindow = _isFirstEastTurn && player == dealerIndex;
+    _isFirstEastTurn = false;
+    _isFirstEastDiscard = isEarthlyWindow;
+
     _log.add('${p.seatWind.toUpperCase()} discards ${_tileLabel(tile)}.');
     pendingClaims
       ..clear()
@@ -183,6 +434,7 @@ class TableEngine {
     if (pendingClaims.isNotEmpty) {
       phase = TablePhase.awaitingClaim;
     } else {
+      _isFirstEastDiscard = false;
       _advanceTurn();
     }
     return true;
@@ -192,24 +444,61 @@ class TableEngine {
     players[player].hand
       ..clear()
       ..addAll(tiles);
+    if (tiles.isNotEmpty) {
+      _lastDrawn = tiles.last;
+    }
   }
 
-  /// Ends the hand on a self-draw when [player] has a legal winning hand.
+  /// Test helper for setting turn context explicitly without breaking tests.
+  void setTurnFlagsForTesting({
+    int? kongChain,
+    bool? drewLastWallTile,
+    bool? isFirstEastTurn,
+    String? lastDrawn,
+  }) {
+    if (kongChain != null) _kongChain = kongChain;
+    if (drewLastWallTile != null) _drewLastWallTile = drewLastWallTile;
+    if (isFirstEastTurn != null) _isFirstEastTurn = isFirstEastTurn;
+    if (lastDrawn != null) _lastDrawn = lastDrawn;
+  }
+
+  /// Ends the hand on a self-draw (or standalone flower win) when [player] has
+  /// a legal winning hand.
   bool finishSelfDraw(int player) {
     final score = scoreSelfDrawFor(player);
     if (score == null) return false;
+    final p = players[player];
     winnerIndex = player;
     winScore = score;
-    winningTile = _lastDrawn ?? players[player].hand.last;
+    final isFlowerOnlyWin =
+        score.patterns.length == 1 &&
+        (score.patterns.first.id == 'smallFlowers' ||
+            score.patterns.first.id == 'bigFlowers') &&
+        !isWinningHand(p.hand, meldCount: p.melds.length);
+    winningTile = isFlowerOnlyWin
+        ? (p.flowers.isNotEmpty ? p.flowers.last : _lastDrawn)
+        : (_lastDrawn ?? (p.hand.isNotEmpty ? p.hand.last : null));
     selfDraw = true;
+    isRobbingKongWin = false;
+    if (activeBao != null && activeBao!.beneficiary == player) {
+      responsiblePayer = activeBao!.payer;
+      settledBaoReason = activeBao!.reason;
+    } else {
+      responsiblePayer = null;
+      settledBaoReason = null;
+    }
     phase = TablePhase.finished;
     _canDiscard = false;
-    _log.add('${players[player].seatWind.toUpperCase()} wins by self-draw!');
+    _log.add('${p.seatWind.toUpperCase()} wins by self-draw!');
     return true;
   }
 
   WinScore? scoreSelfDrawFor(int player) {
     final p = players[player];
+    final heavenly = _isFirstEastTurn &&
+        player == dealerIndex &&
+        p.melds.isEmpty &&
+        p.discards.isEmpty;
     return scoreWin(
       concealed: p.hand,
       melds: p.melds,
@@ -217,6 +506,12 @@ class TableEngine {
       seatWind: p.seatWind,
       roundWind: roundWind,
       selfDraw: true,
+      winningTile: _lastDrawn ?? (p.hand.isNotEmpty ? p.hand.last : null),
+      isKongDraw: _kongChain == 1,
+      isDoubleKongDraw: _kongChain >= 2,
+      isLastTileDraw: _drewLastWallTile,
+      isHeavenlyHand: heavenly,
+      allowFlowerWin: true,
     );
   }
 
@@ -225,6 +520,10 @@ class TableEngine {
     for (final p in players) {
       if (p.seatIndex == discarder) continue;
       final wouldWin = [...p.hand, tile];
+      final earthly = _isFirstEastDiscard &&
+          discarder == dealerIndex &&
+          p.melds.isEmpty &&
+          p.discards.isEmpty;
       final score = scoreWin(
         concealed: wouldWin,
         melds: p.melds,
@@ -232,6 +531,9 @@ class TableEngine {
         seatWind: p.seatWind,
         roundWind: roundWind,
         selfDraw: false,
+        winningTile: tile,
+        isEarthlyHand: earthly,
+        allowFlowerWin: false,
       );
       if (score != null) {
         options.add(
@@ -248,7 +550,7 @@ class TableEngine {
     for (final p in players) {
       if (p.seatIndex == discarder) continue;
       final count = p.hand.where((t) => t == tile).length;
-      if (count >= 3) {
+      if (count >= 3 && wall.isNotEmpty) {
         options.add(
           ClaimOption(
             player: p.seatIndex,
@@ -318,12 +620,37 @@ class TableEngine {
     if (option.isWin) {
       winnerIndex = option.player;
       winScore = option.score;
-      winningTile = lastDiscard;
-      selfDraw = false;
+      _isFirstEastDiscard = false;
+      if (option.isRobbingKong && _pendingSelfKong != null) {
+        final robbed = _pendingSelfKong!.player;
+        winningTile = _pendingSelfKong!.tile;
+        lastDiscarder = robbed;
+        selfDraw = false;
+        isRobbingKongWin = true;
+        // Gary 2026-11-24 ruling: robbing a kong makes the robbed player pay
+        // the full self-draw total and overrides any prior bao liability.
+        activeBao = BaoLiability(
+          beneficiary: option.player,
+          payer: robbed,
+          reason: BaoReason.robbingKong,
+        );
+        responsiblePayer = robbed;
+        settledBaoReason = BaoReason.robbingKong;
+        _pendingSelfKong = null;
+        _log.add(
+          '${players[option.player].seatWind.toUpperCase()} robs ${players[robbed].seatWind.toUpperCase()}\'s kong!',
+        );
+      } else {
+        winningTile = lastDiscard;
+        selfDraw = false;
+        isRobbingKongWin = false;
+        responsiblePayer = null;
+        settledBaoReason = null;
+        _log.add(
+          '${players[option.player].seatWind.toUpperCase()} wins on the discard!',
+        );
+      }
       phase = TablePhase.finished;
-      _log.add(
-        '${players[option.player].seatWind.toUpperCase()} wins on the discard!',
-      );
       pendingClaims.clear();
       return;
     }
@@ -345,18 +672,59 @@ class TableEngine {
       }
     }
     p.melds.add(Meld(kind: kind, tiles: option.tiles, fromPlayer: from));
-    players[from].discards.removeLast();
+    if (players[from].discards.isNotEmpty) {
+      players[from].discards.removeLast();
+    }
+    _checkBaoAfterExposedMeld(
+      beneficiary: option.player,
+      feeder: from,
+      addedTile: tile,
+    );
+
     lastDiscard = null;
     lastDiscarder = null;
+    _isFirstEastTurn = false;
+    _isFirstEastDiscard = false;
+    _drewLastWallTile = false;
     pendingClaims.clear();
     currentPlayer = option.player;
     phase = TablePhase.playing;
     _canDiscard = false;
     _log.add('${p.seatWind.toUpperCase()} calls ${kind.name}.');
     if (kind == MeldKind.kong) {
+      _kongChain = 1;
       _drawReplacement(p);
+    } else {
+      _kongChain = 0;
     }
-    _canDiscard = true;
+    if (phase == TablePhase.playing) {
+      _canDiscard = true;
+    }
+  }
+
+  void _checkBaoAfterExposedMeld({
+    required int beneficiary,
+    required int feeder,
+    required String addedTile,
+  }) {
+    final exposed = players[beneficiary].melds.where((m) => !m.concealed).toList();
+    final exposedDragons = exposed
+        .where((m) => m.tiles.isNotEmpty && TileSet.isDragon(m.tiles.first))
+        .length;
+    if (TileSet.isDragon(addedTile) && exposedDragons == 3) {
+      activeBao = BaoLiability(
+        beneficiary: beneficiary,
+        payer: feeder,
+        reason: BaoReason.bigThreeDragons,
+      );
+    }
+    if (exposed.length == 4) {
+      activeBao = BaoLiability(
+        beneficiary: beneficiary,
+        payer: feeder,
+        reason: BaoReason.twelveTiles,
+      );
+    }
   }
 
   void _drawReplacement(TablePlayer player) {
@@ -364,24 +732,46 @@ class TableEngine {
       _finishDraw();
       return;
     }
-    player.hand.add(wall.removeLast());
-    _replaceFlowers(player);
+    final drawn = wall.removeLast();
+    player.hand.add(drawn);
+    final replacement = _replaceFlowers(player);
+    if (phase == TablePhase.finished) return;
+    // Rule 1.10: drawing any flower after a kong resets the kong-draw chain.
+    if (replacement.replacedCount > 0) {
+      _kongChain = 0;
+    }
+    _lastDrawn = replacement.lastNonFlower ?? drawn;
+    _drewLastWallTile = wall.isEmpty;
     player.hand.sort(TileSet.compare);
   }
 
-  /// Applies the best non-human claim, or moves to the next player.
+  /// Applies the best non-human claim, or resolves the claim window if none.
   void passClaims() {
     if (phase != TablePhase.awaitingClaim) return;
     final aiClaims = pendingClaims
         .where((c) => !players[c.player].isHuman)
         .toList();
     if (aiClaims.isEmpty) {
-      pendingClaims.clear();
-      phase = TablePhase.playing;
-      _advanceTurn();
+      declineAllClaims();
       return;
     }
     applyClaim(aiClaims.first);
+  }
+
+  /// Declines all pending claims and continues play (completing a pending
+  /// self-kong if one triggered a robbing-kong window).
+  void declineAllClaims() {
+    if (phase != TablePhase.awaitingClaim) return;
+    pendingClaims.clear();
+    _isFirstEastDiscard = false;
+    if (_pendingSelfKong != null) {
+      final pending = _pendingSelfKong!;
+      _pendingSelfKong = null;
+      _completeSelfKong(pending);
+      return;
+    }
+    phase = TablePhase.playing;
+    _advanceTurn();
   }
 
   void _advanceTurn() {

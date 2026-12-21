@@ -533,15 +533,19 @@ class _HandArea extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          switch (meld.kind) {
-                            MeldKind.chow => 'CHOW',
-                            MeldKind.pong => 'PONG',
-                            MeldKind.kong => 'KONG',
-                          },
+                          meld.kind == MeldKind.kong && meld.concealed
+                              ? AppI18n.t('table.concealedKong').toUpperCase()
+                              : switch (meld.kind) {
+                                  MeldKind.chow => 'CHOW',
+                                  MeldKind.pong => 'PONG',
+                                  MeldKind.kong => 'KONG',
+                                },
                           style: GoogleFonts.nunito(
                             fontSize: 9,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFF7E8B80),
+                            color: meld.concealed
+                                ? const Color(0xFF2E6B50)
+                                : const Color(0xFF7E8B80),
                           ),
                         ),
                         const SizedBox(width: 3),
@@ -550,6 +554,33 @@ class _HandArea extends StatelessWidget {
                       ],
                     ),
                 ],
+              ),
+            ),
+          if (engine.activeBao != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF3CD),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE8B93E)),
+                ),
+                child: Text(
+                  _t('table.baoActive', {
+                    'payer': engine.players[engine.activeBao!.payer].seatWind
+                        .toUpperCase(),
+                    'beneficiary': engine
+                        .players[engine.activeBao!.beneficiary].seatWind
+                        .toUpperCase(),
+                    'reason': _baoReasonLabel(engine.activeBao!.reason),
+                  }),
+                  style: GoogleFonts.nunito(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF6B4E16),
+                  ),
+                ),
               ),
             ),
           const SizedBox(height: 2),
@@ -577,11 +608,15 @@ class _HandArea extends StatelessWidget {
               ],
             ),
           ),
-          if (controller.canDeclareWin || controller.canDiscard)
+          if (controller.canDeclareWin ||
+              controller.hasHumanSelfKong ||
+              controller.canDiscard)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
                 children: [
                   if (controller.canDeclareWin)
                     FilledButton.icon(
@@ -596,8 +631,21 @@ class _HandArea extends StatelessWidget {
                         foregroundColor: Colors.white,
                       ),
                     ),
-                  if (controller.canDeclareWin && controller.canDiscard)
-                    const SizedBox(width: 10),
+                  for (final kong in controller.humanSelfKongs)
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        AudioService().playTileClick();
+                        controller.declareSelfKong(kong);
+                      },
+                      icon: const Icon(Icons.layers_rounded, size: 16),
+                      label: Text(
+                        '${kong.kind == SelfKongKind.concealed ? AppI18n.t('table.concealedKong') : AppI18n.t('table.addedKong')} ${kong.tile.toUpperCase()}',
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2E6B50),
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
                   if (controller.canDiscard)
                     FilledButton(
                       onPressed: controller.selectedTile == null
@@ -636,6 +684,12 @@ class _HandArea extends StatelessWidget {
     );
   }
 }
+
+String _baoReasonLabel(BaoReason reason) => switch (reason) {
+      BaoReason.twelveTiles => AppI18n.t('table.baoTwelveTiles'),
+      BaoReason.bigThreeDragons => AppI18n.t('table.baoBigThreeDragons'),
+      BaoReason.robbingKong => AppI18n.t('table.baoRobbingKong'),
+    };
 
 class _ClaimBar extends StatelessWidget {
   const _ClaimBar({required this.controller});
@@ -698,7 +752,10 @@ class _ClaimBar extends StatelessWidget {
 
   String _claimLabel(ClaimOption option) {
     if (option.isWin) {
-      return '${AppI18n.t('table.win')} ${option.score?.faan ?? 0} '
+      final prefix = option.isRobbingKong
+          ? AppI18n.t('table.robKong')
+          : AppI18n.t('table.win');
+      return '$prefix ${option.score?.faan ?? 0} '
           '${AppI18n.t('table.faan').replaceAll('{n} ', '')}';
     }
     final name = switch (option.meld) {
@@ -721,6 +778,32 @@ class _ResultView extends StatelessWidget {
   final TableEngine engine;
   final VoidCallback onPlayAgain;
   final VoidCallback onBack;
+
+  String _settlementSummary() {
+    final score = engine.winScore!;
+    if (engine.isRobbingKongWin && engine.responsiblePayer != null) {
+      return _t('table.robbingKongWin', {
+        'seat': engine.players[engine.responsiblePayer!].seatWind.toUpperCase(),
+        'n': '${score.selfDrawTotal}',
+      });
+    }
+    if (engine.selfDraw &&
+        engine.responsiblePayer != null &&
+        engine.settledBaoReason != null) {
+      return _t('table.baoSelfDraw', {
+        'reason': _baoReasonLabel(engine.settledBaoReason!),
+        'seat': engine.players[engine.responsiblePayer!].seatWind.toUpperCase(),
+        'n': '${score.selfDrawTotal}',
+      });
+    }
+    if (engine.selfDraw) {
+      return _t('table.selfDraw', {'n': '${score.selfDrawEach}'});
+    }
+    return _t('table.discardWin', {
+      'seat': engine.players[engine.lastDiscarder ?? 0].seatWind.toUpperCase(),
+      'n': '${score.discardPayout}',
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -784,15 +867,8 @@ class _ResultView extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  engine.selfDraw
-                      ? _t('table.selfDraw', {'n': '${score.selfDrawEach}'})
-                      : _t('table.discardWin', {
-                          'seat': engine
-                              .players[engine.lastDiscarder ?? 0]
-                              .seatWind
-                              .toUpperCase(),
-                          'n': '${score.discardPayout}',
-                        }),
+                  _settlementSummary(),
+                  textAlign: TextAlign.center,
                   style: GoogleFonts.nunito(
                     fontSize: 13,
                     color: const Color(0xFF526357),
@@ -823,6 +899,8 @@ class _ResultView extends StatelessWidget {
                       Text(
                         engine.selfDraw
                             ? AppI18n.t('table.win')
+                            : engine.isRobbingKongWin
+                            ? AppI18n.t('table.robKong')
                             : AppI18n.t('table.lastDiscard'),
                         style: GoogleFonts.nunito(
                           fontSize: 12,

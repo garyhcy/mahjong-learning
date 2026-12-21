@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/community/leaderboard_entry.dart';
 import '../utils/sort_utils.dart';
-import 'firebase_service.dart';
 
 /// Builds the merged leaderboard entries used by both the inline region
 /// leaderboard (community_screen.dart) and the full leaderboard page
@@ -87,11 +86,9 @@ List<LeaderboardEntry> buildLeaderboardEntries({
   return entries;
 }
 
-/// Generates fake players for a region and builds the merged leaderboard in
-/// one call. Returns an empty list only if there are no entries at all
-/// (real + fake + self); callers should treat an empty list as "no data".
-///
-/// Convenience wrapper used by both leaderboard surfaces.
+/// Builds the real-player leaderboard for a region (real Firestore players plus
+/// the current user if not yet synced). Fake/bot players are excluded so v1.0
+/// only displays authentic community data.
 List<LeaderboardEntry> generateAndMergeLeaderboard({
   required String region,
   required List<QueryDocumentSnapshot> realDocs,
@@ -101,15 +98,9 @@ List<LeaderboardEntry> generateAndMergeLeaderboard({
   required int userXp,
   required String myPlayerId,
 }) {
-  final realNicknames = realDocs
-      .map((d) =>
-          ((d.data() as Map<String, dynamic>)['nickname'] as String?) ?? '')
-      .toList();
-  final fakes = FirebaseService.generateLocalFakePlayers(region,
-      count: 6, realNicknames: realNicknames);
   return buildLeaderboardEntries(
     realDocs: realDocs,
-    fakes: fakes,
+    fakes: const [],
     uid: uid,
     nickname: nickname,
     avatarEmoji: avatarEmoji,

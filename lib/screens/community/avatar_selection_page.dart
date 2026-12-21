@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../../models/community/avatar_option.dart';
+import '../../providers/game_state.dart';
 import '../../widgets/mascot_widget.dart';
 import '../../services/app_i18n.dart';
+import '../paywall_screen.dart';
 
 
 // ═══════════════════════════════════════════════════════════════
 // ─── Avatar Selection Page ───
 // ═══════════════════════════════════════════════════════════════
 class AvatarSelectionPage extends StatefulWidget {
-  const AvatarSelectionPage();
+  const AvatarSelectionPage({super.key});
 
   @override
   State<AvatarSelectionPage> createState() => AvatarSelectionPageState();
@@ -20,6 +23,7 @@ class AvatarSelectionPageState extends State<AvatarSelectionPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isPremium = context.watch<GameState>().isPremium;
     return Scaffold(
       backgroundColor: const Color(0xFFF5F9F3),
       appBar: AppBar(
@@ -77,7 +81,7 @@ class AvatarSelectionPageState extends State<AvatarSelectionPage> {
               childAspectRatio: 0.75,
               children: avatarOptions
                   .where((a) => !a.isLocked)
-                  .map((a) => _avatarGridItem(a))
+                  .map((a) => _avatarGridItem(a, isPremium: isPremium))
                   .toList(),
             ),
             const SizedBox(height: 24),
@@ -115,7 +119,7 @@ class AvatarSelectionPageState extends State<AvatarSelectionPage> {
               childAspectRatio: 0.75,
               children: avatarOptions
                   .where((a) => a.isLocked)
-                  .map((a) => _avatarGridItem(a))
+                  .map((a) => _avatarGridItem(a, isPremium: isPremium))
                   .toList(),
             ),
             const SizedBox(height: 24),
@@ -156,22 +160,16 @@ class AvatarSelectionPageState extends State<AvatarSelectionPage> {
     );
   }
 
-  Widget _avatarGridItem(AvatarOption option) {
+  Widget _avatarGridItem(AvatarOption option, {required bool isPremium}) {
     final isSelected = option.id == _selectedId;
+    final locked = option.isLocked && !isPremium;
     return GestureDetector(
       onTap: () {
-        if (!option.isLocked) {
+        if (!locked) {
           setState(() => _selectedId = option.id);
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppI18n.t('community.upgradeToUnlock'),
-                  style: GoogleFonts.nunito()),
-              backgroundColor: const Color(0xFFE65100),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const PaywallScreen()),
           );
         }
       },
@@ -198,7 +196,7 @@ class AvatarSelectionPageState extends State<AvatarSelectionPage> {
                     size: 50,
                   ),
                 ),
-                if (option.isLocked)
+                if (locked)
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.black.withAlpha(80),
@@ -217,7 +215,7 @@ class AvatarSelectionPageState extends State<AvatarSelectionPage> {
               style: GoogleFonts.nunito(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
-                  color: option.isLocked
+                  color: locked
                       ? const Color(0xFFBDBDBD)
                       : const Color(0xFF424242)),
               textAlign: TextAlign.center),

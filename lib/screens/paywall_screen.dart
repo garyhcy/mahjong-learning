@@ -32,10 +32,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
   List<(String, String)> get _benefits => [
     ('❤️', AppI18n.t('paywall.benefit.lives')),
     ('🎯', AppI18n.t('paywall.benefit.practice')),
-    ('⚔️', AppI18n.t('paywall.benefit.matches')),
     ('📊', AppI18n.t('paywall.benefit.stats')),
     ('🐼', AppI18n.t('paywall.benefit.mascots')),
-    ('🗂️', AppI18n.t('paywall.benefit.history')),
   ];
 
   @override

@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/game_state.dart';
-import '../screens/find_match_screen.dart';
 import '../services/app_i18n.dart';
 import '../services/firebase_service.dart';
 import '../services/leaderboard_merge.dart';
@@ -196,15 +195,9 @@ class CommunityScreen extends StatelessWidget {
 
   // ─── League Card (dynamic, tappable) ───
   Widget _buildLeagueCard(BuildContext context, LeagueTier league, int xp) {
-    final progress = (xp - league.minXp) / (league.maxXp - league.minXp);
-    // Calculate rank among fake leaderboard
-    int rank = fakeLeaderboard.length + 1;
-    for (int i = 0; i < fakeLeaderboard.length; i++) {
-      if (xp >= fakeLeaderboard[i].xp) {
-        rank = i + 1;
-        break;
-      }
-    }
+    final span = (league.maxXp - league.minXp).clamp(1, 1000000);
+    final progress = (xp - league.minXp) / span;
+    final remaining = (league.maxXp - xp).clamp(0, league.maxXp);
 
     return GestureDetector(
       onTap: () {
@@ -255,7 +248,9 @@ class CommunityScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        AppI18n.t('community.rank') + ' ' + '$rank',
+                        remaining > 0
+                            ? '$xp / ${league.maxXp} XP'
+                            : AppI18n.t('community.keepLearning'),
                         style: GoogleFonts.nunito(
                           fontSize: 13,
                           color: const Color(0xFF757575),
@@ -363,8 +358,13 @@ class CommunityScreen extends StatelessWidget {
   // ─── Achievements Section ───
   Widget _buildAchievementsSection(BuildContext context) {
     final game = context.watch<GameState>();
-    final showcase = allAchievements.where((a) => game.unlockedAchievements.contains(a.id)).take(3).toList();
-    final unlockedCount = allAchievements.where((a) => game.unlockedAchievements.contains(a.id)).length;
+    final unlocked = allAchievements
+        .where((a) => game.unlockedAchievements.contains(a.id))
+        .toList();
+    final showcase = (unlocked.isNotEmpty ? unlocked : allAchievements)
+        .take(3)
+        .toList();
+    final unlockedCount = unlocked.length;
     final total = allAchievements.length;
 
     return Column(
@@ -1213,147 +1213,6 @@ class CommunityScreen extends StatelessWidget {
                       : const Color(0xFF757575))),
         ],
       ),
-    );
-  }
-
-  // ─── Find a Match Card ───
-  Widget _buildMatchCard(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(8),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3E0),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Center(
-                    child: Text('🀄', style: TextStyle(fontSize: 24))),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(AppI18n.t('community.findMatch'),
-                        style: GoogleFonts.nunito(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF2D2D2D))),
-                    Text(AppI18n.t('community.playOffline'),
-                        style: GoogleFonts.nunito(
-                            fontSize: 12, color: const Color(0xFF757575))),
-                  ],
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3E0),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text('Beta',
-                    style: GoogleFonts.nunito(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF4CAF50))),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8F8F8),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                _matchFeatureRow(
-                    Icons.psychology_rounded, AppI18n.t('community.matchedBySkill')),
-                const SizedBox(height: 10),
-                _matchFeatureRow(
-                    Icons.language_rounded, AppI18n.t('community.languagePairing')),
-                const SizedBox(height: 10),
-                _matchFeatureRow(Icons.storefront_rounded,
-                    AppI18n.t('community.verifiedVenues')),
-                const SizedBox(height: 10),
-                _matchFeatureRow(Icons.support_agent_rounded,
-                    AppI18n.t('community.onSiteStaff')),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const FindMatchScreen(),
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50),
-                disabledBackgroundColor: const Color(0xFFE0E0E0),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                elevation: 0,
-              ),
-              child: Text('Find a Match',
-                  style: GoogleFonts.nunito(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _matchFeatureRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: const Color(0xFF4CAF50).withAlpha(15),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: const Color(0xFF4CAF50), size: 14),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(text,
-              style: GoogleFonts.nunito(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF424242))),
-        ),
-      ],
     );
   }
 }

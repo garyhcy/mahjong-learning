@@ -26,6 +26,9 @@ class TableController extends ChangeNotifier {
   bool get canDiscard => isHumanTurn && engine.canCurrentDiscard;
   bool get canDeclareWin =>
       canDiscard && engine.scoreSelfDrawFor(humanSeat) != null;
+  List<SelfKongOption> get humanSelfKongs =>
+      canDiscard ? engine.availableSelfKongs(humanSeat) : const [];
+  bool get hasHumanSelfKong => humanSelfKongs.isNotEmpty;
   List<ClaimOption> get humanClaims => engine.pendingClaims
       .where((c) => c.player == humanSeat)
       .toList(growable: false);
@@ -66,13 +69,20 @@ class TableController extends ChangeNotifier {
     _notify();
   }
 
+  void declareSelfKong(SelfKongOption option) {
+    if (!canDiscard) return;
+    selectedTile = null;
+    if (!engine.declareSelfKong(option)) return;
+    _afterTransition();
+  }
+
   void claim(ClaimOption option) {
     if (engine.phase != TablePhase.awaitingClaim) return;
     engine.applyClaim(option);
     selectedTile = null;
     if (engine.phase == TablePhase.finished && engine.winnerIndex == humanSeat) {
       AnalyticsService.instance.log('table_win', {
-        'method': 'discard',
+        'method': option.isRobbingKong ? 'robbing_kong' : 'discard',
         'faan': engine.winScore?.faan ?? 0,
       });
     }
@@ -113,7 +123,7 @@ class TableController extends ChangeNotifier {
         .toList();
     final choice = _ai.chooseClaim(options);
     if (choice == null) {
-      engine.passClaims();
+      engine.declineAllClaims();
     } else {
       engine.applyClaim(choice);
       if (engine.phase == TablePhase.finished) {
@@ -155,6 +165,12 @@ class TableController extends ChangeNotifier {
           'faan': engine.winScore?.faan ?? 0,
         });
         _notify();
+        return;
+      }
+      final selfKong = _ai.chooseSelfKong(engine.availableSelfKongs(player));
+      if (selfKong != null) {
+        engine.declareSelfKong(selfKong);
+        _afterTransition();
         return;
       }
       final tile = _ai.chooseDiscard(engine.current.hand);
