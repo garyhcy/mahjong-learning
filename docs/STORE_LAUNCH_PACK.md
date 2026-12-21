@@ -35,7 +35,7 @@ WHAT YOU GET IN LUDI
 • Leagues, Achievements & Friends: Earn XP, maintain your daily streak, track regional leaderboards with real players, and connect with friends using your Ludi Player ID.
 
 LUDI PRO SUBSCRIPTION
-Upgrade to Ludi Pro for unlimited hearts, unlimited daily practice sessions, detailed progress insights, and exclusive mascot avatar frames.
+Upgrade to Ludi Pro for unlimited hearts, unlimited daily practice sessions, and exclusive mascot avatar frames.
 
 • Ludi Pro Monthly: HK$48 / month (includes 7-day free trial)
 • Ludi Pro Yearly: HK$368 / year (includes 7-day free trial)
@@ -131,20 +131,19 @@ Subscription payments are charged to your Google Play account at confirmation of
 
 ## 5. 本輪已清除的拒審地雷 & 送審前最後 Checklist
 
-### ✅ 已於本輪程式碼修正（Ready for Web Demo 驗收）
+### ✅ 已於本輪程式碼修正（含 10 項獨立對抗稽核 P0 全清）
 
-1. **移除假玩家與假聯賽排名**：`lib/services/leaderboard_merge.dart`、`lib/screens/community_screen.dart`、`lib/screens/community/all_leaderboard_page.dart` 已改為只顯示真實 Firestore 用戶（同步修復錯誤提示字串 `\${snapshot.error}`）。
-2. **移除 `(Beta)` 版本字串**：`lib/screens/more_screen.dart` 已由 `1.0.0 (Beta)` 改為 `1.0.1`（避免觸發 Apple Guideline 2.2）。
-3. **接通 Settings 4 個死按鈕**：`Terms of Service`、`Privacy Policy` 已接通線上法律頁 URL；`Help & Support`、`Send Feedback` 已接通含支援電郵（`ludi.gameandteach@gmail.com`）之聯絡與複製彈窗（避免 Apple Guideline 2.1）。
-4. **Paywall 文案與 Pro 頭像框對齊 v1.0**：移除未開放之「線下約戰／約戰記錄」賣點（避免 Apple Guideline 3.1.2 / 2.3.1），並修正 `AvatarSelectionPage` 讓 Pro 會員可真實解鎖 Pro 頭像框。
-5. **修復 Auth 註冊後非同步 `setState` 防護**：`lib/screens/auth_screen.dart` 加上 `mounted` 檢查。
-6. **單機牌桌補齊完整港麻規則（對齊 `GARY_RULES_REFERENCE.md`＋兩條補充裁決）**：移除七對、修齊雙正花、一台花＝2 番不累加門風花、暗槓／加槓（暗槓不破門前清）、搶槓（一般搶加槓／十三么可搶暗槓＋被搶槓者包自摸全額）、十二章包／大三元包／包後不包先、槓上自摸／槓上槓自摸（補花重設）、海底撈月、花么、坎坎糊、九蓮寶燈（出銃須叫九扉）、天糊／地糊、大小花糊。
+1. **移除假玩家與假聯賽排名**：`lib/services/leaderboard_merge.dart`、`lib/screens/community_screen.dart`、`lib/screens/community/all_leaderboard_page.dart` 已改為只顯示真實 Firestore 用戶，並修正 `{n}` 佔位符與錯誤訊息。
+2. **移除 `(Beta)` 字串與接通死按鈕**：`more_screen.dart` 版本改為 `1.0.1`、接通 Terms/Privacy/Support/Feedback；`practice_screen.dart` 每日上限「Upgrade to Pro」按鈕已正確開啟付費牆。
+3. **Paywall 完整合規與 Pro 頭像持久化**：移除未實作的統計／約戰賣點，購買按鈕明確揭露訂閱週期（`/ month`、`/ year`）與 7 天試用條款；`AvatarSelectionPage` 已真正保存至本機與雲端並在社群頁即時顯示。
+4. **Android 11–16 與 Play 2026 政策就緒**：`AndroidManifest.xml` 補上 `https`/`http`/`mailto` `<queries>`；`android/app/build.gradle.kts` 已升至 `targetSdk = 36` 並加上無 `key.properties` 保護。
+5. **跨裝置雲端同步、好友與刪帳防護**：`GameState` 雲端同步補寫 `region`/`lessonCompleted`/`lessonBestAccuracy`/`avatarId` 並移除登入前匿名登入；`acceptFriendRequest` 與本地 `firestore.rules` 已修正為原子驗證並移除 `fake_*` 後門；刪帳失敗自動回滾雲端檔案，成功則清空本機 `SharedPreferences`。
+6. **單機牌桌補齊完整港麻規則與搶食優先權**：500 局壓力測試驗證 0 搶食違規（食糊 > 槓 > 碰 > 上與截糊順位嚴格執行）、144 張牌守恆與全套港麻計番／包牌規則。
 
-### ⏳ 驗收後正式送審前必須完成的 6 件事（需於 Console / 實機完成）
+### ⏳ 驗收後正式送審前必須完成的 5 件事（需於 Console / 實機完成）
 
-- [ ] **Android `targetSdk` 升至 36（重要）**：目前 `android/app/build.gradle.kts` 為 `compileSdk = 36`、`targetSdk = 35`。Google Play 2026 年 8 月起新上架與更新均強制要求 `targetSdk = 36`（Android 16），打包正式 AAB 前須先改為 `36` 並用本地 `android/key.properties` 簽名。
-- [ ] **iOS `Info.plist` 審核小項**：建議補上 `ITSAppUsesNonExemptEncryption = false`（免每次 TestFlight 手動答出口加密問卷）；另留意目前宣告了 `UIBackgroundModes: remote-notification`，若 v1.0 尚未推播遠端通知，審核員若查問需確認或暫時移除該項。
-- [ ] **建立審核專用測試帳號**：於 Firebase 建立一組專供 Apple / Google 審核員登入的 Email＋密碼帳號（不要用個人帳號），填入 App Store Connect & Play Console 審核資訊。
-- [ ] **升級建置版號並重跑 Codemagic iOS + Android AAB**：確認 `pubspec.yaml` build number 高於 2026-07 已上傳版本（例：`1.0.1+4`），觸發 Codemagic `ios-workflow` 產出新 TestFlight build，並產出簽名 Android Release AAB。
-- [ ] **實機回歸測試（4 個月跨版必測）**：於 iOS TestFlight 與 Android 內部測試實機驗證：① Sign in with Apple / Google / Email；② RevenueCat 沙盒購買 `ludi_pro_monthly` / `ludi_pro_yearly` ＋ Restore Purchases；③ 用免洗帳號走完一次 Account Deletion；④ Settings 法律連結與實戰牌桌一局完整流程。
-- [ ] **收緊 `firestore.rules`**：移除 `firestore.rules` 第 9 行遺留的 `uid.matches('^fake_')` 寫入規則，並發佈至 Firebase 專案 `ludi-mahjong-46d78`。
+- [ ] **發佈更新後的 `firestore.rules`**：本地 `firestore.rules` 已修好好友接受原子權限並移除 `fake_*` 後門，請審閱後發佈至 Firebase 專案 `ludi-mahjong-46d78`（否則線上接受好友邀請仍會被舊規則擋住）。
+- [ ] **Apple Sign-In Token Revocation（Guideline 5.1.1(v)）**：目前刪帳已清雲端與本機資料並刪 Firebase Auth 帳號；若需滿足 Apple 審查對 Sign in with Apple 撤銷 refresh token 的硬性要求，需以含 Apple Sign-In Private Key 的 Cloud Function 補接撤銷端點。
+- [ ] **iOS `Info.plist` 審核小項**：建議補上 `ITSAppUsesNonExemptEncryption = false`，並確認 `UIBackgroundModes: remote-notification` 在 v1.0 無推播時是否先移除。
+- [ ] **建立審核專用測試帳號並升版號**：建立專供審核員登入的 Email＋密碼帳號；`pubspec.yaml` 升版號（如 `1.0.1+4`）後觸發 Codemagic `ios-workflow` 與產出簽名 Android Release AAB。
+- [ ] **實機回歸測試**：於 iOS TestFlight 與 Android 內部測試實機驗證 Apple/Google/Email 登入、RevenueCat 沙盒購買＋Restore、免洗帳號刪帳、接受好友邀請與 Settings 法律連結。

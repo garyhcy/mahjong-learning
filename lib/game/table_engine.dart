@@ -592,25 +592,46 @@ class TableEngine {
       }
     }
 
-    options.sort((a, b) {
-      if (a.isWin != b.isWin) return a.isWin ? -1 : 1;
-      final rankA = a.meld == MeldKind.kong
-          ? 0
-          : a.meld == MeldKind.pong
-          ? 1
-          : 2;
-      final rankB = b.meld == MeldKind.kong
-          ? 0
-          : b.meld == MeldKind.pong
-          ? 1
-          : 2;
-      if (rankA != rankB) return rankA.compareTo(rankB);
-      return _distance(
-        discarder,
-        a.player,
-      ).compareTo(_distance(discarder, b.player));
-    });
+    options.sort((a, b) => _compareClaims(a, b, discarder));
     return options;
+  }
+
+  /// Compares two claim options for a tile originating from [actorSeat].
+  /// Priority: Win > Kong > Pong > Chow, with ties broken by turn-order
+  /// distance from [actorSeat] (截糊).
+  int _compareClaims(ClaimOption a, ClaimOption b, int actorSeat) {
+    if (a.isWin != b.isWin) return a.isWin ? -1 : 1;
+    final rankA = a.meld == MeldKind.kong
+        ? 0
+        : a.meld == MeldKind.pong
+        ? 1
+        : 2;
+    final rankB = b.meld == MeldKind.kong
+        ? 0
+        : b.meld == MeldKind.pong
+        ? 1
+        : 2;
+    if (rankA != rankB) return rankA.compareTo(rankB);
+    return _distance(actorSeat, a.player).compareTo(_distance(actorSeat, b.player));
+  }
+
+  /// Returns the pending claims for [player] that outrank [competingClaim]
+  /// (or all of [player]'s pending claims when [competingClaim] is null).
+  /// Prevents lower-priority human claims (e.g. chow) from stealing a higher-
+  /// priority opponent claim (e.g. win/kong/pong) or closer-seat win (截糊).
+  List<ClaimOption> eligibleClaimsFor(
+    int player, {
+    ClaimOption? competingClaim,
+  }) {
+    if (phase != TablePhase.awaitingClaim) return const [];
+    final actor = lastDiscarder ?? _pendingSelfKong?.player ?? currentPlayer;
+    final mine = pendingClaims.where((c) => c.player == player);
+    if (competingClaim == null) {
+      return mine.toList(growable: false);
+    }
+    return mine
+        .where((c) => _compareClaims(c, competingClaim, actor) < 0)
+        .toList(growable: false);
   }
 
   int _distance(int from, int to) => (to - from + 4) % 4;

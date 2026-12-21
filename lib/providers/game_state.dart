@@ -80,6 +80,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
   String? _lastLessonId;
   String _nickname = 'Player';
   String _avatarEmoji = '🐼';
+  String _avatarId = 'happy';
   final Set<String> _unlockedAchievements = {};
   // ── Achievement tracking fields ──
   List<int> _lessonCompletionTimestamps = [];
@@ -166,6 +167,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
   String? get lastLessonId => _lastLessonId;
   String get nickname => _nickname;
   String get avatarEmoji => _avatarEmoji;
+  String get avatarId => _avatarId;
   Set<String> get unlockedAchievements => _unlockedAchievements;
   Map<String, int> get dailyTasks => Map.unmodifiable(_dailyTasks);
   int get consecutiveCorrect => _consecutiveCorrect;
@@ -191,7 +193,14 @@ class GameState extends ChangeNotifier with FriendsMixin {
 
   String? get playerId => _playerId;
   String get region => _region;
-  String? get currentUid => FirebaseService.currentUser?.uid ?? _cloudUid;
+  String? get currentUid {
+    if (!_cloudEnabled) return _cloudUid;
+    try {
+      return FirebaseService.currentUser?.uid ?? _cloudUid;
+    } catch (_) {
+      return _cloudUid;
+    }
+  }
   // ── Wrong answer getters ──
   List<WrongAnswer> get wrongAnswers => List.unmodifiable(_wrongAnswers);
   int get wrongAnswerCount => _wrongAnswers.length;
@@ -263,18 +272,12 @@ class GameState extends ChangeNotifier with FriendsMixin {
   // ── Persistence ──
 
   Future<void> loadFromStorage() async {
-    SavedProgress saved = await _storage.load();
+    final SavedProgress saved = await _storage.load();
 
+    // Login is mandatory (no guest mode); never sign in anonymously before
+    // AuthGate mounts. Cloud sync runs via FirebaseService on users/{uid}.
     _cloudEnabled = await _cloudSyncService.isAvailable();
-    if (_cloudEnabled) {
-      _cloudUid = await _cloudSyncService.ensureAnonymousUser();
-      if (_cloudUid != null) {
-        final cloudSaved = await _cloudSyncService.load(_cloudUid!);
-        if (cloudSaved != null) {
-          saved = cloudSaved;
-        }
-      }
-    }
+    _cloudUid = currentUid;
     _xp = saved.xp;
     _hearts = saved.hearts.clamp(0, maxHearts);
     _isPremium = saved.isPremium;
@@ -294,6 +297,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _lastLessonId = saved.lastLessonId;
     _nickname = saved.nickname;
     _avatarEmoji = saved.avatarEmoji;
+    _avatarId = saved.avatarId;
     _unlockedAchievements
       ..clear()
       ..addAll(saved.unlockedAchievements);
@@ -1065,6 +1069,12 @@ class GameState extends ChangeNotifier with FriendsMixin {
     notifyListeners();
   }
 
+  void setAvatarId(String id) {
+    _avatarId = id;
+    _persist();
+    notifyListeners();
+  }
+
   // ── Wrong Answer Review ──
 
   /// Start reviewing all wrong answers
@@ -1194,14 +1204,18 @@ class GameState extends ChangeNotifier with FriendsMixin {
     await FirebaseService.saveProgress({
       'xp': _xp,
       'streak': _streak,
+      'region': _region,
       'currentStageId':
           _targetStageId ?? (_stages.isNotEmpty ? _stages[0].id : 'stage1'),
       'completedStages': stageMap,
       'completedLessons': completedLessons,
+      'lessonCompleted': Map<String, bool>.from(_lessonCompleted),
+      'lessonBestAccuracy': Map<String, int>.from(_lessonBestAccuracy),
       'achievements': _unlockedAchievements.toList(),
       'dailyXpEarned': _dailyXpEarned,
       'nickname': _nickname,
       'avatarEmoji': _avatarEmoji,
+      'avatarId': _avatarId,
       'userLevel': userLevel,
       'playerId': _playerId,
       'lessonCompletionTimestamps': _lessonCompletionTimestamps,
@@ -1225,6 +1239,24 @@ class GameState extends ChangeNotifier with FriendsMixin {
       if (cloudStreak > _streak) _streak = cloudStreak;
       if (cloudDailyXp > _dailyXpEarned) _dailyXpEarned = cloudDailyXp;
 
+      final cloudNickname = data['nickname'] as String?;
+      if (_nickname == 'Player' &&
+          cloudNickname != null &&
+          cloudNickname.trim().isNotEmpty) {
+        _nickname = cloudNickname.trim();
+      }
+      final cloudAvatarId = data['avatarId'] as String?;
+      if (_avatarId == 'happy' &&
+          cloudAvatarId != null &&
+          cloudAvatarId.isNotEmpty) {
+        _avatarId = cloudAvatarId;
+      }
+      final cloudRegion = data['region'] as String?;
+      if (cloudRegion != null &&
+          FirebaseService.kSupportedRegions.contains(cloudRegion)) {
+        _region = cloudRegion;
+      }
+
       // Merge achievements
       final cloudAchievements = (data['achievements'] as List<dynamic>?)
           ?.map((e) => e.toString())
@@ -1233,11 +1265,15 @@ class GameState extends ChangeNotifier with FriendsMixin {
         _unlockedAchievements.addAll(cloudAchievements);
       }
 
-      // Merge completed lessons count — trust cloud if higher
-      final cloudCompletedLessons =
-          (data['completedLessons'] as num?)?.toInt() ?? 0;
-      if (cloudCompletedLessons > completedLessons) {
-        // Sync lesson completion map
+      // Merge per-lesson completion map directly so _syncStageProgress()
+      // preserves cross-device progress instead of zeroing it out.
+      final cloudLessonMap = data['lessonCompleted'] as Map<String, dynamic>?;
+      if (cloudLessonMap != null) {
+        cloudLessonMap.forEach((key, value) {
+          if (value == true) _lessonCompleted[key] = true;
+        });
+      } else {
+        // Legacy fallback: reconstruct lesson completion from completedStages counts.
         final cloudStageMap = data['completedStages'] as Map<String, dynamic>?;
         if (cloudStageMap != null) {
           for (final stage in _stages) {
@@ -1245,16 +1281,31 @@ class GameState extends ChangeNotifier with FriendsMixin {
             if (entry is Map<String, dynamic>) {
               final cloudComp =
                   (entry['completedLessons'] as num?)?.toInt() ?? 0;
-              if (cloudComp > stage.completedLessons) {
-                stage.completedLessons = cloudComp;
+              final stageLessons = allLessonsData
+                  .where((l) => l.stageId == stage.id)
+                  .take(cloudComp);
+              for (final lesson in stageLessons) {
+                _lessonCompleted[lesson.id] = true;
               }
-              stage.isUnlocked =
-                  entry['isUnlocked'] == true || stage.isUnlocked;
             }
           }
         }
-        _syncStageProgress();
       }
+
+      final cloudBestAcc = data['lessonBestAccuracy'] as Map<String, dynamic>?;
+      if (cloudBestAcc != null) {
+        cloudBestAcc.forEach((key, value) {
+          if (value is num) {
+            final acc = value.toInt();
+            if (acc > (_lessonBestAccuracy[key] ?? 0)) {
+              _lessonBestAccuracy[key] = acc;
+            }
+          }
+        });
+      }
+
+      _syncStageProgress();
+      _updateStageUnlocks();
 
       // Merge new tracking fields (union / max strategy)
       final cloudTimestamps =
@@ -1343,6 +1394,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _lastLessonId = null;
     _nickname = 'Player';
     _avatarEmoji = '🐼';
+    _avatarId = 'happy';
     _unlockedAchievements.clear();
     _dailyTasks.clear();
     _lastActiveDate = '';
@@ -1392,6 +1444,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
       lastLessonId: _lastLessonId,
       nickname: _nickname,
       avatarEmoji: _avatarEmoji,
+      avatarId: _avatarId,
       unlockedAchievements: _unlockedAchievements,
       dailyTasks: _dailyTasks,
       lastActiveDate: _lastActiveDate,
@@ -1404,24 +1457,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
       lastInactiveDays: _lastInactiveDays,
     );
 
-    if (_cloudEnabled && _cloudUid != null) {
-      await _cloudSyncService.save(
-        uid: _cloudUid!,
-        xp: _xp,
-        streak: _streak,
-        hearts: _hearts,
-        isPremium: _isPremium,
-        lastHeartLossAt: lastHeartLossAtIso,
-        lastLessonDate: _lastLessonDate,
-        hasSeenOnboarding: _hasSeenOnboarding,
-        lessonCompleted: lessonCompletedSnapshot,
-        lessonBestAccuracy: Map<String, int>.from(_lessonBestAccuracy),
-        nickname: _nickname,
-        avatarEmoji: _avatarEmoji,
-      );
-    }
-
-    // Trigger debounced sync to Firebase (logged-in users)
+    // Trigger debounced sync to Firebase users/{uid} for signed-in users.
     _scheduleCloudSync();
   }
 

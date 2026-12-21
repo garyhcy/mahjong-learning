@@ -10,6 +10,7 @@ import '../services/app_i18n.dart';
 import '../services/firebase_service.dart';
 import '../services/leaderboard_merge.dart';
 import '../widgets/mascot_widget.dart';
+import '../models/community/avatar_option.dart';
 import '../models/community/league_tier.dart';
 import '../models/community/leaderboard_entry.dart';
 import '../models/community/achievement_display.dart';
@@ -67,6 +68,7 @@ class CommunityScreen extends StatelessWidget {
   // ─── Profile Header ───
   Widget _buildProfileHeader(
       BuildContext context, String nickname, LeagueTier league, GameState game) {
+    final avatar = getAvatarOption(game.avatarId);
     return Row(
       children: [
         // Mascot Avatar (tappable → avatar selection)
@@ -82,11 +84,11 @@ class CommunityScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: const Color(0xFFE8F5E9),
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF4CAF50), width: 2.5),
+              border: Border.all(color: avatar.frameColor, width: 3),
             ),
-            child: const ClipOval(
+            child: ClipOval(
               child: MascotWidget(
-                expression: MascotExpression.happy,
+                expression: avatar.expression,
                 size: 48,
               ),
             ),

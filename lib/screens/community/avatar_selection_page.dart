@@ -19,11 +19,19 @@ class AvatarSelectionPage extends StatefulWidget {
 }
 
 class AvatarSelectionPageState extends State<AvatarSelectionPage> {
-  String _selectedId = 'happy';
+  late String _selectedId;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedId = context.read<GameState>().avatarId;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isPremium = context.watch<GameState>().isPremium;
+    final game = context.watch<GameState>();
+    final isPremium = game.isPremium;
+    final selectedOption = getAvatarOption(_selectedId);
     return Scaffold(
       backgroundColor: const Color(0xFFF5F9F3),
       appBar: AppBar(
@@ -49,17 +57,13 @@ class AvatarSelectionPageState extends State<AvatarSelectionPage> {
                 color: const Color(0xFFE8F5E9),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: avatarOptions
-                      .firstWhere((a) => a.id == _selectedId)
-                      .frameColor,
+                  color: selectedOption.frameColor,
                   width: 4,
                 ),
               ),
               child: ClipOval(
                 child: MascotWidget(
-                  expression: avatarOptions
-                      .firstWhere((a) => a.id == _selectedId)
-                      .expression,
+                  expression: selectedOption.expression,
                   size: 100,
                 ),
               ),
@@ -128,6 +132,7 @@ class AvatarSelectionPageState extends State<AvatarSelectionPage> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
+                  context.read<GameState>().setAvatarId(_selectedId);
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(

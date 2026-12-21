@@ -216,7 +216,9 @@ class AllLeaderboardPage extends StatelessWidget {
                         fontWeight: isUser ? FontWeight.w800 : FontWeight.w600,
                         color: const Color(0xFF2D2D2D))),
                 if (entry.streak > 0)
-                  Text('🔥 ${entry.streak} ${AppI18n.t('community.dayStreak')}',
+                  Text(
+                      AppI18n.t('community.dayStreak')
+                          .replaceAll('{n}', '${entry.streak}'),
                       style: GoogleFonts.nunito(
                           fontSize: 10, color: const Color(0xFF9E9E9E))),
               ],

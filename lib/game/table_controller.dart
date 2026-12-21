@@ -29,9 +29,18 @@ class TableController extends ChangeNotifier {
   List<SelfKongOption> get humanSelfKongs =>
       canDiscard ? engine.availableSelfKongs(humanSeat) : const [];
   bool get hasHumanSelfKong => humanSelfKongs.isNotEmpty;
-  List<ClaimOption> get humanClaims => engine.pendingClaims
-      .where((c) => c.player == humanSeat)
-      .toList(growable: false);
+  ClaimOption? get _bestAiClaim {
+    if (engine.phase != TablePhase.awaitingClaim) return null;
+    final aiOptions = engine.pendingClaims
+        .where((c) => !engine.players[c.player].isHuman)
+        .toList();
+    return _ai.chooseClaim(aiOptions);
+  }
+
+  List<ClaimOption> get humanClaims => engine.eligibleClaimsFor(
+        humanSeat,
+        competingClaim: _bestAiClaim,
+      );
   bool get hasHumanClaim => humanClaims.isNotEmpty;
   String get lastMessage => engine.log.isEmpty ? '' : engine.log.last;
   bool get finished => engine.phase == TablePhase.finished;
@@ -78,6 +87,7 @@ class TableController extends ChangeNotifier {
 
   void claim(ClaimOption option) {
     if (engine.phase != TablePhase.awaitingClaim) return;
+    if (!humanClaims.contains(option)) return;
     engine.applyClaim(option);
     selectedTile = null;
     if (engine.phase == TablePhase.finished && engine.winnerIndex == humanSeat) {
@@ -91,8 +101,7 @@ class TableController extends ChangeNotifier {
 
   void passClaim() {
     if (engine.phase != TablePhase.awaitingClaim) return;
-    engine.passClaims();
-    _afterTransition();
+    _resolveAiClaim();
   }
 
   void _afterTransition() {
@@ -118,10 +127,7 @@ class TableController extends ChangeNotifier {
   }
 
   void _resolveAiClaim() {
-    final options = engine.pendingClaims
-        .where((c) => !engine.players[c.player].isHuman)
-        .toList();
-    final choice = _ai.chooseClaim(options);
+    final choice = _bestAiClaim;
     if (choice == null) {
       engine.declineAllClaims();
     } else {

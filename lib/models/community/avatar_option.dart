@@ -29,3 +29,10 @@ const List<AvatarOption> avatarOptions = [
   AvatarOption(id: 'pro_fire', expression: MascotExpression.wink, label: 'Fire Frame', frameColor: Color(0xFFFF5722), isLocked: true),
 ];
 
+AvatarOption getAvatarOption(String id) {
+  for (final option in avatarOptions) {
+    if (option.id == id) return option;
+  }
+  return avatarOptions.first;
+}
+

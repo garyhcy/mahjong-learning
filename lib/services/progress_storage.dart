@@ -15,6 +15,7 @@ class SavedProgress {
   final String? lastLessonId;
   final String nickname;
   final String avatarEmoji;
+  final String avatarId;
   final Set<String> unlockedAchievements;
   final Map<String, int> dailyTasks;
   final String lastActiveDate;
@@ -39,6 +40,7 @@ class SavedProgress {
     this.lastLessonId,
     this.nickname = 'Player',
     this.avatarEmoji = '🐼',
+    this.avatarId = 'happy',
     this.unlockedAchievements = const {},
     this.dailyTasks = const {},
     this.lastActiveDate = '',
@@ -64,6 +66,7 @@ class ProgressStorage {
   static const _lastLessonIdKey = 'progress_last_lesson_id';
   static const _nicknameKey = 'progress_nickname';
   static const _avatarKey = 'progress_avatar';
+  static const _avatarIdKey = 'progress_avatar_id';
   static const _achievementsKey = 'progress_achievements';
   static const _dailyTasksKey = 'progress_daily_tasks';
   static const _lastActiveDateKey = 'progress_last_active_date';
@@ -119,6 +122,7 @@ class ProgressStorage {
       lastLessonId: prefs.getString(_lastLessonIdKey),
       nickname: prefs.getString(_nicknameKey) ?? 'Player',
       avatarEmoji: prefs.getString(_avatarKey) ?? '🐼',
+      avatarId: prefs.getString(_avatarIdKey) ?? 'happy',
       unlockedAchievements: achievements,
       dailyTasks: dailyTasks,
       lastActiveDate: prefs.getString(_lastActiveDateKey) ?? '',
@@ -148,6 +152,7 @@ class ProgressStorage {
     String? lastLessonId,
     required String nickname,
     required String avatarEmoji,
+    String avatarId = 'happy',
     required Set<String> unlockedAchievements,
     required Map<String, int> dailyTasks,
     required String lastActiveDate,
@@ -188,6 +193,7 @@ class ProgressStorage {
 
     await prefs.setString(_nicknameKey, nickname);
     await prefs.setString(_avatarKey, avatarEmoji);
+    await prefs.setString(_avatarIdKey, avatarId);
     await prefs.setStringList(_achievementsKey, unlockedAchievements.toList());
     await prefs.setString(_dailyTasksKey, jsonEncode(dailyTasks));
     await prefs.setString(_lastActiveDateKey, lastActiveDate);
@@ -202,6 +208,17 @@ class ProgressStorage {
     await prefs.setInt(_lastInactiveDaysKey, lastInactiveDays);
     await prefs.setString(
         _lessonBestAccuracyKey, jsonEncode(lessonBestAccuracy));
+  }
+
+  /// Wipes all user progress, practice, match, and profile keys from local
+  /// storage (preserving only UI display language preference).
+  static Future<void> clearAllUserData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final lang = prefs.getString('app_display_lang');
+    await prefs.clear();
+    if (lang != null) {
+      await prefs.setString('app_display_lang', lang);
+    }
   }
 
   static const _playerIdKey = 'progress_player_id';

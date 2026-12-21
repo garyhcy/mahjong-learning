@@ -12,6 +12,8 @@ import '../widgets/mascot_widget.dart';
 import '../services/app_i18n.dart';
 import '../services/firebase_service.dart';
 import '../services/audio_service.dart';
+import '../services/progress_storage.dart';
+import '../services/purchases_service.dart';
 import 'paywall_screen.dart';
 
 // League calculation (same as community_screen)
@@ -1085,11 +1087,13 @@ class _MoreScreenState extends State<MoreScreen> {
 
   void _showDeleteAccountDialog() {
     int step = 0;
+    final confirmController = TextEditingController();
+    bool isDeleting = false;
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) {
+        builder: (ctx, setDialogState) {
           final messages = [
             AppI18n.t('delete.warning1'),
             AppI18n.t('delete.warning2'),
@@ -1109,7 +1113,7 @@ class _MoreScreenState extends State<MoreScreen> {
                       style: GoogleFonts.nunito(color: const Color(0xFF4CAF50), fontWeight: FontWeight.w700)),
                 ),
                 ElevatedButton(
-                  onPressed: () => setState(() => step++),
+                  onPressed: () => setDialogState(() => step++),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFD32F2F),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1121,7 +1125,6 @@ class _MoreScreenState extends State<MoreScreen> {
             );
           }
           // Step 2: type DELETE
-          final confirmController = TextEditingController();
           return AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: Text(AppI18n.t('delete.typeDeleteTitle'),
@@ -1133,6 +1136,7 @@ class _MoreScreenState extends State<MoreScreen> {
                 const SizedBox(height: 16),
                 TextField(
                   controller: confirmController,
+                  enabled: !isDeleting,
                   decoration: InputDecoration(
                     hintText: 'DELETE',
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -1146,36 +1150,69 @@ class _MoreScreenState extends State<MoreScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(ctx),
+                onPressed: isDeleting ? null : () => Navigator.pop(ctx),
                 child: Text(AppI18n.t('common.cancel'),
                     style: GoogleFonts.nunito(color: const Color(0xFF4CAF50), fontWeight: FontWeight.w700)),
               ),
               ElevatedButton(
-                onPressed: () async {
-                  if (confirmController.text.trim().toUpperCase() != 'DELETE') return;
-                  try {
-                    final user = FirebaseAuth.instance.currentUser;
-                    if (user != null) {
-                      // Delete Firestore user document first, then Auth account
-                      await FirebaseFirestore.instance.collection('users').doc(user.uid).delete();
-                      await user.delete();
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    // Reset local state
-                    final game = context.read<GameState>();
-                    game.loadFromStorage(); // reload fresh state after account deletion
-                  } on FirebaseAuthException catch (e) {
-                    String msg = AppI18n.t('delete.failed');
-                    if (e.code == 'requires-recent-login') {
-                      msg = AppI18n.t('settings.reloginRequired');
-                    }
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-                  } catch (_) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(AppI18n.t('delete.failed'))),
-                    );
-                  }
-                },
+                onPressed: isDeleting
+                    ? null
+                    : () async {
+                        if (confirmController.text.trim().toUpperCase() != 'DELETE') return;
+                        setDialogState(() => isDeleting = true);
+                        final user = FirebaseAuth.instance.currentUser;
+                        final userDocRef = user == null
+                            ? null
+                            : FirebaseFirestore.instance.collection('users').doc(user.uid);
+                        Map<String, dynamic>? backupDoc;
+                        bool docDeleted = false;
+                        try {
+                          if (user != null && userDocRef != null) {
+                            // Snapshot user doc before removal so we can roll back if
+                            // Firebase Auth rejects deletion (e.g. requires-recent-login).
+                            final snap = await userDocRef.get();
+                            backupDoc = snap.data();
+                            await userDocRef.delete();
+                            docDeleted = true;
+                            await user.delete();
+                          }
+                          await PurchasesService.logout();
+                          await ProgressStorage.clearAllUserData();
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (mounted) {
+                            final game = context.read<GameState>();
+                            game.disableCloudSync();
+                            await game.resetProgress();
+                          }
+                        } on FirebaseAuthException catch (e) {
+                          if (docDeleted && backupDoc != null && userDocRef != null) {
+                            try {
+                              await userDocRef.set(backupDoc);
+                            } catch (_) {}
+                          }
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (mounted) {
+                            String msg = AppI18n.t('delete.failed');
+                            if (e.code == 'requires-recent-login') {
+                              msg = AppI18n.t('settings.reloginRequired');
+                            }
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(SnackBar(content: Text(msg)));
+                          }
+                        } catch (_) {
+                          if (docDeleted && backupDoc != null && userDocRef != null) {
+                            try {
+                              await userDocRef.set(backupDoc);
+                            } catch (_) {}
+                          }
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(AppI18n.t('delete.failed'))),
+                            );
+                          }
+                        }
+                      },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFD32F2F),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1187,7 +1224,7 @@ class _MoreScreenState extends State<MoreScreen> {
           );
         },
       ),
-    );
+    ).whenComplete(confirmController.dispose);
   }
 
   Future<void> _openExternalUrl(String url) async {

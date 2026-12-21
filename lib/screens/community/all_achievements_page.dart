@@ -88,7 +88,9 @@ class AllAchievementsPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            Text(AppI18n.t('community.unlocked') + ' ($unlockedCount)',
+            Text(
+                AppI18n.t('community.unlocked')
+                    .replaceAll('{n}', '$unlockedCount'),
                 style: GoogleFonts.nunito(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -103,7 +105,9 @@ class AllAchievementsPage extends StatelessWidget {
                   .toList(),
             ),
             const SizedBox(height: 24),
-            Text(AppI18n.t('community.locked') + ' (${total - unlockedCount})',
+            Text(
+                AppI18n.t('community.locked')
+                    .replaceAll('{n}', '${total - unlockedCount}'),
                 style: GoogleFonts.nunito(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,

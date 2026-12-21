@@ -12,6 +12,7 @@ import 'wrong_answers_screen.dart';
 import 'practice/sequence_sorting_screen.dart';
 import 'practice/rules_quiz_screen.dart';
 import 'practice/speed_challenge_screen.dart';
+import 'paywall_screen.dart';
 
 class PracticeScreen extends StatelessWidget {
   const PracticeScreen({super.key});
@@ -298,7 +299,7 @@ class _PracticeContent extends StatelessWidget {
   static void _showUpgradeDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
@@ -321,14 +322,19 @@ class _PracticeContent extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogCtx),
             child: Text(
               AppI18n.t('practice.maybeLater'),
               style: GoogleFonts.nunito(color: const Color(0xFF9E9E9E)),
             ),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () {
+              Navigator.pop(dialogCtx);
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PaywallScreen()),
+              );
+            },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF4CAF50),
               shape: RoundedRectangleBorder(

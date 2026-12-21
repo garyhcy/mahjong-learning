@@ -205,10 +205,12 @@ class FirebaseService {
     final batch = _firestore.batch();
     batch.set(_firestore.collection('users').doc(fromUid).collection('friends').doc(toUid), {
       'friendUid': toUid,
+      'requestId': requestId,
       'addedAt': FieldValue.serverTimestamp(),
     });
     batch.set(_firestore.collection('users').doc(toUid).collection('friends').doc(fromUid), {
       'friendUid': fromUid,
+      'requestId': requestId,
       'addedAt': FieldValue.serverTimestamp(),
     });
     batch.update(_firestore.collection('friend_requests').doc(requestId), {'status': 'accepted'});

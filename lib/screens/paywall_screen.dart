@@ -32,7 +32,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
   List<(String, String)> get _benefits => [
     ('❤️', AppI18n.t('paywall.benefit.lives')),
     ('🎯', AppI18n.t('paywall.benefit.practice')),
-    ('📊', AppI18n.t('paywall.benefit.stats')),
     ('🐼', AppI18n.t('paywall.benefit.mascots')),
   ];
 
@@ -89,8 +88,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
         );
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = AppI18n.t('paywall.error.purchaseFailedRetry'));
+      }
     } finally {
       if (mounted) setState(() => _purchasing = false);
     }
@@ -111,8 +111,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
         setState(() => _error = AppI18n.t('paywall.error.noSubscription'));
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = AppI18n.t('paywall.error.restoreFailed'));
+      }
     } finally {
       if (mounted) setState(() => _purchasing = false);
     }
@@ -258,11 +259,44 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
+  String _periodSuffix(Package package) {
+    final isZh = AppI18n.current == DisplayLang.zh;
+    switch (package.packageType) {
+      case PackageType.annual:
+        return isZh ? ' / 年' : ' / year';
+      case PackageType.monthly:
+        return isZh ? ' / 月' : ' / month';
+      case PackageType.weekly:
+        return isZh ? ' / 週' : ' / week';
+      default:
+        return '';
+    }
+  }
+
+  String _trialNote(Package package) {
+    final intro = package.storeProduct.introductoryPrice;
+    final isZh = AppI18n.current == DisplayLang.zh;
+    if (intro != null && intro.price == 0) {
+      final units = intro.periodNumberOfUnits;
+      final unit = intro.periodUnit.name.toLowerCase();
+      return isZh
+          ? '$units 天免費試用，其後自動續訂'
+          : '$units-$unit free trial, then auto-renews';
+    }
+    if (package.packageType == PackageType.annual ||
+        package.packageType == PackageType.monthly) {
+      return isZh ? '含 7 天免費試用，其後自動續訂' : '7-day free trial, then auto-renews';
+    }
+    return '';
+  }
+
   List<Widget> _planButtons(Offering offering) {
     final packages = offering.availablePackages;
     return packages.map((p) {
       final product = p.storeProduct;
       final isAnnual = p.packageType == PackageType.annual;
+      final period = _periodSuffix(p);
+      final trial = _trialNote(p);
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: ElevatedButton(
@@ -294,12 +328,22 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      product.priceString,
+                      '${product.priceString}$period',
                       style: GoogleFonts.nunito(
                         fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (trial.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        trial,
+                        style: GoogleFonts.nunito(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
         ),
@@ -310,8 +354,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
   Widget _legalLink(String text, String url) {
     return InkWell(
       onTap: () async {
-        if (await canLaunchUrl(Uri.parse(url))) {
-          await launchUrl(Uri.parse(url));
+        try {
+          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        } catch (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(url)),
+          );
         }
       },
       child: Text(
