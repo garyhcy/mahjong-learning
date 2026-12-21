@@ -7,6 +7,7 @@ import 'package:ludi/game/table_controller.dart';
 import 'package:ludi/game/table_engine.dart';
 import 'package:ludi/game/tile_set.dart';
 import 'package:ludi/providers/game_state.dart';
+import 'package:ludi/screens/auth_screen.dart';
 import 'package:ludi/screens/community/all_achievements_page.dart';
 import 'package:ludi/screens/community/avatar_selection_page.dart';
 import 'package:ludi/screens/paywall_screen.dart';
@@ -309,6 +310,22 @@ void main() {
       expect(prefs.getInt('progress_xp'), isNull);
       expect(prefs.getString('progress_avatar_id'), isNull);
       expect(prefs.getString('progress_nickname'), isNull);
+    });
+
+    testWidgets('Grok QA 1A: AuthScreen shows Terms & Privacy links and caps width on desktop',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1920, 1080));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(const MaterialApp(home: AuthScreen()));
+      await tester.pump();
+
+      expect(find.text(AppI18n.t('settings.termsOfService')), findsOneWidget);
+      expect(find.text(AppI18n.t('settings.privacyPolicy')), findsOneWidget);
+      expect(AppI18n.t('auth.continueAsGuest'), 'auth.continueAsGuest');
+
+      final formSize = tester.getSize(find.byType(Form));
+      expect(formSize.width, lessThanOrEqualTo(440.0));
     });
   });
 }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../main.dart' show firebaseAvailable;
 import '../services/analytics_service.dart';
 import '../services/app_i18n.dart';
@@ -225,59 +226,65 @@ class _AuthScreenState extends State<AuthScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const MascotWidget(
-                    expression: MascotExpression.happy,
-                    size: 120.0,
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    AppI18n.t('auth.appName'),
-                    style: GoogleFonts.nunito(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF4CAF50),
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const MascotWidget(
+                      expression: MascotExpression.happy,
+                      size: 120.0,
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    AppI18n.t('auth.tagline'),
-                    style: GoogleFonts.nunito(
-                      fontSize: 14,
-                      color: const Color(0xFF9E9E9E),
-                      fontWeight: FontWeight.w500,
+                    const SizedBox(height: 20),
+                    Text(
+                      AppI18n.t('auth.appName'),
+                      style: GoogleFonts.nunito(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF4CAF50),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 40),
-                  _buildEmailField(),
-                  const SizedBox(height: 16),
-                  _buildPasswordField(),
-                  const SizedBox(height: 12),
-                  if (_errorMessage != null) ...[
-                    _buildErrorBox(),
-                    const SizedBox(height: 12),
-                  ],
-                  _buildSubmitButton(),
-                  const SizedBox(height: 20),
-                  if (firebaseAvailable) ...[
-                    _buildDivider(),
+                    const SizedBox(height: 6),
+                    Text(
+                      AppI18n.t('auth.tagline'),
+                      style: GoogleFonts.nunito(
+                        fontSize: 14,
+                        color: const Color(0xFF9E9E9E),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+                    _buildEmailField(),
                     const SizedBox(height: 16),
-                    _buildGoogleButton(),
-                    if (!kIsWeb &&
-                        (defaultTargetPlatform == TargetPlatform.iOS ||
-                            defaultTargetPlatform == TargetPlatform.macOS)) ...[
+                    _buildPasswordField(),
+                    const SizedBox(height: 12),
+                    if (_errorMessage != null) ...[
+                      _buildErrorBox(),
                       const SizedBox(height: 12),
-                      _buildAppleButton(),
                     ],
+                    _buildSubmitButton(),
+                    const SizedBox(height: 20),
+                    if (firebaseAvailable) ...[
+                      _buildDivider(),
+                      const SizedBox(height: 16),
+                      _buildGoogleButton(),
+                      if (!kIsWeb &&
+                          (defaultTargetPlatform == TargetPlatform.iOS ||
+                              defaultTargetPlatform ==
+                                  TargetPlatform.macOS)) ...[
+                        const SizedBox(height: 12),
+                        _buildAppleButton(),
+                      ],
+                    ],
+                    const SizedBox(height: 20),
+                    _buildToggleRow(),
+                    const SizedBox(height: 8),
+                    _buildLegalLinks(),
                   ],
-                  const SizedBox(height: 20),
-                  _buildToggleRow(),
-                ],
+                ),
               ),
             ),
           ),
@@ -538,6 +545,69 @@ class _AuthScreenState extends State<AuthScreen> {
               color: const Color(0xFF4CAF50),
             ),
           ),
+        ),
+      ],
+    );
+  }
+
+  static const _termsUrl =
+      'https://garyhcy.github.io/mahjong-learning/legal/terms.html';
+  static const _privacyUrl =
+      'https://garyhcy.github.io/mahjong-learning/legal/privacy.html';
+
+  Future<void> _openLegalUrl(String url) async {
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  Widget _buildLegalLinks() {
+    final linkStyle = GoogleFonts.nunito(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: const Color(0xFF4CAF50),
+      decoration: TextDecoration.underline,
+      decorationColor: const Color(0xFF4CAF50),
+    );
+    final mutedStyle = GoogleFonts.nunito(
+      fontSize: 12,
+      color: const Color(0xFF757575),
+    );
+    return Column(
+      children: [
+        Text(
+          AppI18n.t('auth.legalPrefix'),
+          textAlign: TextAlign.center,
+          style: mutedStyle,
+        ),
+        const SizedBox(height: 2),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          children: [
+            InkWell(
+              onTap: () => _openLegalUrl(_termsUrl),
+              borderRadius: BorderRadius.circular(4),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Text(
+                  AppI18n.t('settings.termsOfService'),
+                  style: linkStyle,
+                ),
+              ),
+            ),
+            Text('·', style: mutedStyle),
+            InkWell(
+              onTap: () => _openLegalUrl(_privacyUrl),
+              borderRadius: BorderRadius.circular(4),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Text(
+                  AppI18n.t('settings.privacyPolicy'),
+                  style: linkStyle,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

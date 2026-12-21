@@ -81,7 +81,7 @@ const Map<String, Map<String, String>> _strings = {
   'auth.or': {'en': 'or', 'zh': '或'},
   'auth.continueWithGoogle': {'en': 'Continue with Google', 'zh': '使用 Google 繼續'},
   'auth.continueWithApple': {'en': 'Continue with Apple', 'zh': '使用 Apple 繼續'},
-  'auth.continueAsGuest': {'en': 'Continue as Guest', 'zh': '以訪客身分繼續'},
+  'auth.legalPrefix': {'en': 'By continuing, you agree to our', 'zh': '繼續即表示你同意我們的'},
   'auth.invalidCredentials': {'en': 'Invalid email or password.', 'zh': '電郵或密碼不正確。'},
   'auth.accountDisabled': {'en': 'This account has been disabled.', 'zh': '此帳號已被停用。'},
   'auth.validEmailFull': {'en': 'Please enter a valid email address.', 'zh': '請輸入有效的電郵地址。'},

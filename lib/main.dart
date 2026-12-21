@@ -284,82 +284,87 @@ class _LanguageSelectScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFFFF8F0),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Logo
-              Image.asset(
-                'assets/images/topbar_logo.png',
-                width: 120,
-                height: 120,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                AppI18n.t('lang.title'),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF2D2D2D),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                AppI18n.t('lang.changeLater'),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 14,
-                  color: const Color(0xFF757575),
-                ),
-              ),
-              const SizedBox(height: 32),
-              // ── 中文 ──
-              ElevatedButton(
-                onPressed: () => _pick(context, DisplayLang.zh),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF2D2D2D),
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: const BorderSide(color: Color(0xFF4CAF50)),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Logo
+                  Image.asset(
+                    'assets/images/topbar_logo.png',
+                    width: 120,
+                    height: 120,
                   ),
-                ),
-                child: Text(
-                  '中文',
-                  style: GoogleFonts.nunito(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
+                  const SizedBox(height: 16),
+                  Text(
+                    AppI18n.t('lang.title'),
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.nunito(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF2D2D2D),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  Text(
+                    AppI18n.t('lang.changeLater'),
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.nunito(
+                      fontSize: 14,
+                      color: const Color(0xFF757575),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  // ── 中文 ──
+                  ElevatedButton(
+                    onPressed: () => _pick(context, DisplayLang.zh),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF2D2D2D),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: Color(0xFF4CAF50)),
+                      ),
+                    ),
+                    child: Text(
+                      '中文',
+                      style: GoogleFonts.nunito(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // ── English ──
+                  ElevatedButton(
+                    onPressed: () => _pick(context, DisplayLang.en),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF2D2D2D),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: Color(0xFF4CAF50)),
+                      ),
+                    ),
+                    child: Text(
+                      'English',
+                      style: GoogleFonts.nunito(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              // ── English ──
-              ElevatedButton(
-                onPressed: () => _pick(context, DisplayLang.en),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF2D2D2D),
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: const BorderSide(color: Color(0xFF4CAF50)),
-                  ),
-                ),
-                child: Text(
-                  'English',
-                  style: GoogleFonts.nunito(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
