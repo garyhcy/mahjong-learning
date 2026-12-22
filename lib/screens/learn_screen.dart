@@ -1,12 +1,12 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/game_state.dart';
 import '../models/wrong_answer.dart';
 import '../models/mahjong_data.dart';
 import '../models/quiz_answer.dart';
+import '../theme/ludi_theme.dart';
 import '../widgets/mascot_widget.dart';
 import '../widgets/mahjong_tile.dart';
 import '../widgets/quiz/question_inputs.dart';
@@ -15,6 +15,8 @@ import '../services/analytics_service.dart';
 import '../services/audio_service.dart';
 import '../services/app_i18n.dart';
 import 'paywall_screen.dart';
+
+String _bi(String en, String zh) => AppI18n.current == DisplayLang.zh ? zh : en;
 
 /// ── LearnScreen ──
 class LearnScreen extends StatefulWidget {
@@ -145,45 +147,51 @@ class _LearnScreenState extends State<LearnScreen> {
   // ═══ Onboarding ═══
   Widget _buildOnboarding(GameState game) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF8F0),
+      backgroundColor: LudiColors.ivoryCanvas,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Image.asset(
-                'assets/tiles/p1.png',
-                width: 100,
-                height: 133,
-                errorBuilder: (context, error, stackTrace) =>
-                    Text('🐼', style: GoogleFonts.nunito(fontSize: 80)),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Welcome to Ludi!',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF4CAF50),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: LudiCard(
+                bottomLip: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 32,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const MascotWidget(
+                      expression: MascotExpression.happy,
+                      size: 112,
+                      framed: true,
+                    ),
+                    const SizedBox(height: 22),
+                    Text(
+                      _bi('Welcome to Ludi!', '歡迎來到 Ludi！'),
+                      textAlign: TextAlign.center,
+                      style: LudiText.heading(color: LudiColors.jadeDeep),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _bi(
+                        "Learn board games step by step.\nI'm your panda guide!",
+                        '一步一步學會香港麻雀。\n我是你的熊貓導師！',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: LudiText.subtitle(color: LudiColors.inkSecondary),
+                    ),
+                    const SizedBox(height: 28),
+                    Ludi3DButton(
+                      label: AppI18n.t('placement.startHere'),
+                      onPressed: () => game.completeOnboarding(),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Learn board games step by step.\nI\'m your panda guide!',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 15,
-                  color: const Color(0xFF757575),
-                ),
-              ),
-              const SizedBox(height: 40),
-              ElevatedButton(
-                onPressed: () => game.completeOnboarding(),
-                child: const Text('Start Learning'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -192,41 +200,49 @@ class _LearnScreenState extends State<LearnScreen> {
 
   // ═══ Stage / Lesson List ═══
   Widget _buildStageList(GameState game) {
+    final totalLessonCount = game.stages.fold(
+      0,
+      (sum, s) => sum + s.lessonCount,
+    );
     return Scaffold(
+      backgroundColor: LudiColors.ivoryCanvas,
       appBar: AppBar(
+        backgroundColor: LudiColors.ivoryElevated,
+        surfaceTintColor: Colors.transparent,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: LudiColors.warmBorder),
+        ),
         title: Text(
-          'Learn',
-          style: GoogleFonts.nunito(
+          AppI18n.t('settings.learning'),
+          style: ludiFont(
+            fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF4CAF50),
+            color: LudiColors.jadeDeep,
           ),
         ),
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
+          constraints: const BoxConstraints(maxWidth: 720),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 8),
                 Text(
-                  'Choose Your Lesson',
-                  style: GoogleFonts.nunito(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  _bi('Choose Your Lesson', '選擇課程'),
+                  style: LudiText.heading(color: LudiColors.ink),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${game.completedLessons} / ${game.stages.fold(0, (sum, s) => sum + s.lessonCount)} lessons completed',
-                  style: GoogleFonts.nunito(
-                    fontSize: 13,
-                    color: const Color(0xFF757575),
+                  _bi(
+                    '${game.completedLessons} / $totalLessonCount lessons completed',
+                    '已完成 ${game.completedLessons} / $totalLessonCount 課',
                   ),
+                  style: LudiText.subtitle(color: LudiColors.inkMuted),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 if (_selectedStageId == null)
                   ..._buildStageCards(game)
                 else
@@ -244,7 +260,6 @@ class _LearnScreenState extends State<LearnScreen> {
       final stageIdx = entry.key;
       final stage = entry.value;
       final key = _stageKeys.putIfAbsent(stage.id, () => GlobalKey());
-      // Completion of the previous stage drives the unlock (Duolingo-style).
       final prevStage = stageIdx > 0 ? game.stages[stageIdx - 1] : null;
       final prevCompleted = prevStage?.completedLessons ?? 0;
       final prevTotal = prevStage?.lessonCount ?? 0;
@@ -252,6 +267,10 @@ class _LearnScreenState extends State<LearnScreen> {
       final unlockProgress = prevTotal > 0
           ? (prevCompleted / prevTotal).clamp(0.0, 1.0).toDouble()
           : 0.0;
+      final inProgress =
+          stage.isUnlocked &&
+          stage.completedLessons > 0 &&
+          stage.completedLessons < stage.lessonCount;
 
       return Padding(
         key: key,
@@ -260,48 +279,41 @@ class _LearnScreenState extends State<LearnScreen> {
           onTap: stage.isUnlocked
               ? () => setState(() => _selectedStageId = stage.id)
               : null,
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: stage.isUnlocked ? Colors.white : const Color(0xFFF5F5F5),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color:
-                    stage.isUnlocked &&
-                        stage.completedLessons > 0 &&
-                        stage.completedLessons < stage.lessonCount
-                    ? const Color(0xFF4CAF50)
-                    : stage.isUnlocked
-                    ? const Color(0xFFE0E0E0)
-                    : const Color(0xFFEEEEEE),
-                width:
-                    stage.isUnlocked &&
-                        stage.completedLessons > 0 &&
-                        stage.completedLessons < stage.lessonCount
-                    ? 2
-                    : 1,
-              ),
-            ),
+          child: LudiCard(
+            bottomLip: stage.isUnlocked,
+            color: stage.isUnlocked
+                ? LudiColors.ivoryElevated
+                : LudiColors.ivorySurface,
+            borderColor: inProgress
+                ? LudiColors.jade
+                : stage.isUnlocked
+                ? LudiColors.warmBorder
+                : LudiColors.divider,
+            lipColor: inProgress
+                ? LudiColors.jadeBorder
+                : LudiColors.warmBorderStrong,
+            padding: const EdgeInsets.all(15),
+            borderRadius: 17,
             child: Row(
               children: [
                 Container(
-                  width: 42,
-                  height: 54,
+                  width: 44,
+                  height: 56,
                   decoration: BoxDecoration(
                     color: stage.isUnlocked
-                        ? const Color(0xFFFFFDF7)
-                        : const Color(0xFFF1EDE2),
-                    borderRadius: BorderRadius.circular(8),
+                        ? LudiColors.ivoryCanvas
+                        : const Color(0xFFECE7DB),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: stage.isUnlocked
-                          ? stage.color.withAlpha(120)
-                          : const Color(0xFFD8D2C4),
-                      width: 1.6,
+                          ? stage.color.withAlpha(140)
+                          : const Color(0xFFD5CEBE),
+                      width: 1.8,
                     ),
                     boxShadow: stage.isUnlocked
                         ? [
                             BoxShadow(
-                              color: stage.color.withAlpha(22),
+                              color: stage.color.withAlpha(24),
                               blurRadius: 8,
                               offset: const Offset(0, 3),
                             ),
@@ -312,16 +324,16 @@ class _LearnScreenState extends State<LearnScreen> {
                     child: stage.progress >= 1.0
                         ? Image.asset(
                             'assets/images/crown.png',
-                            width: 22,
-                            height: 22,
+                            width: 24,
+                            height: 24,
                             fit: BoxFit.contain,
                           )
                         : Icon(
                             stage.icon,
                             color: stage.isUnlocked
                                 ? stage.color
-                                : const Color(0xFFB5AD9B),
-                            size: 21,
+                                : const Color(0xFFA8A08E),
+                            size: 22,
                           ),
                   ),
                 ),
@@ -332,73 +344,62 @@ class _LearnScreenState extends State<LearnScreen> {
                     children: [
                       Text(
                         stage.localizedTitle,
-                        style: GoogleFonts.nunito(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                        style: ludiFont(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
                           color: stage.isUnlocked
-                              ? const Color(0xFF2D2D2D)
-                              : const Color(0xFFBDBDBD),
+                              ? LudiColors.ink
+                              : LudiColors.inkMuted,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         stage.localizedSubtitle,
-                        style: GoogleFonts.nunito(
-                          fontSize: 12,
+                        style: ludiFont(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
                           color: stage.isUnlocked
-                              ? const Color(0xFF757575)
-                              : const Color(0xFFBDBDBD),
+                              ? LudiColors.inkSecondary
+                              : LudiColors.inkMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (stage.isUnlocked && stage.progress >= 1.0)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Image.asset(
-                            'assets/images/crown.png',
-                            width: 15,
-                            height: 15,
-                            fit: BoxFit.contain,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            'Cleared',
-                            style: GoogleFonts.nunito(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFFB07E12),
-                            ),
-                          ),
-                        ],
+                      LudiBadge(
+                        label: _bi('Cleared', '已通關'),
+                        icon: Icons.workspace_premium_rounded,
+                        backgroundColor: LudiColors.goldTint,
+                        foregroundColor: LudiColors.goldText,
+                        borderColor: LudiColors.goldBorder,
                       )
                     else if (stage.isUnlocked) ...[
                       Text(
                         '${stage.completedLessons}/${stage.lessonCount}',
-                        style: GoogleFonts.nunito(
+                        style: ludiFont(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                           color: stage.color,
                         ),
                       ),
                     ] else ...[
-                      Icon(
+                      const Icon(
                         Icons.lock_rounded,
                         size: 18,
-                        color: const Color(0xFFBDBDBD),
+                        color: LudiColors.inkMuted,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         prevTotal > 0 ? '$prevCompleted/$prevTotal' : '',
-                        style: GoogleFonts.nunito(
+                        style: ludiFont(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF9E9E9E),
+                          color: LudiColors.inkMuted,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -409,11 +410,11 @@ class _LearnScreenState extends State<LearnScreen> {
                           child: LinearProgressIndicator(
                             value: unlockProgress,
                             minHeight: 4,
-                            backgroundColor: const Color(0xFFE0E0E0),
+                            backgroundColor: LudiColors.warmBorder,
                             valueColor: AlwaysStoppedAnimation<Color>(
                               prevFullyDone
-                                  ? const Color(0xFF4CAF50)
-                                  : const Color(0xFFFFA726),
+                                  ? LudiColors.jade
+                                  : LudiColors.gold,
                             ),
                           ),
                         ),
@@ -454,14 +455,28 @@ class _LearnScreenState extends State<LearnScreen> {
           padding: const EdgeInsets.only(bottom: 16),
           child: Row(
             children: [
-              Icon(Icons.arrow_back_ios_rounded, size: 16, color: stage.color),
-              const SizedBox(width: 4),
-              Text(
-                stage.localizedTitle,
-                style: GoogleFonts.nunito(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: stage.color.withAlpha(24),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 14,
                   color: stage.color,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  stage.localizedTitle,
+                  style: ludiFont(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: stage.color,
+                  ),
                 ),
               ),
             ],
@@ -482,40 +497,39 @@ class _LearnScreenState extends State<LearnScreen> {
           padding: const EdgeInsets.only(bottom: 10),
           child: GestureDetector(
             onTap: unlocked ? () => _openLesson(game, lesson.id) : null,
-            child: Container(
+            child: LudiCard(
+              bottomLip: unlocked,
+              color: isCurrent
+                  ? LudiColors.jadeTint
+                  : unlocked
+                  ? LudiColors.ivoryElevated
+                  : LudiColors.ivorySurface,
+              borderColor: isCurrent
+                  ? LudiColors.jade
+                  : unlocked
+                  ? LudiColors.warmBorder
+                  : LudiColors.divider,
+              lipColor: isCurrent
+                  ? LudiColors.jadeBorder
+                  : LudiColors.warmBorderStrong,
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: isCurrent
-                    ? const Color(0xFFE8F5E9)
-                    : unlocked
-                    ? Colors.white
-                    : const Color(0xFFF5F5F5),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isCurrent
-                      ? const Color(0xFF4CAF50)
-                      : const Color(0xFFEEEEEE),
-                  width: isCurrent ? 2 : 1,
-                ),
-              ),
+              borderRadius: 15,
               child: Row(
                 children: [
                   Container(
-                    width: 32,
-                    height: 32,
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: completed
-                          ? (crowned
-                                ? const Color(0xFFF9A825)
-                                : const Color(0xFF2E7D32))
+                          ? (crowned ? LudiColors.gold : LudiColors.jade)
                           : isCurrent
-                          ? const Color(0xFF4CAF50)
+                          ? LudiColors.jadeBright
                           : unlocked
-                          ? const Color(0xFFE8F5E9)
+                          ? LudiColors.jadeTint
                           : Colors.transparent,
                       border: !completed && !isCurrent && unlocked
-                          ? Border.all(color: const Color(0xFF4CAF50), width: 2)
+                          ? Border.all(color: LudiColors.jade, width: 2)
                           : null,
                     ),
                     child: Center(
@@ -528,19 +542,16 @@ class _LearnScreenState extends State<LearnScreen> {
                               size: crowned ? 20 : 18,
                             )
                           : isCurrent
-                          ? Text(
-                              '▶',
-                              style: GoogleFonts.nunito(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          ? const Icon(
+                              Icons.play_arrow_rounded,
+                              color: Colors.white,
+                              size: 20,
                             )
                           : !unlocked
-                          ? Icon(
+                          ? const Icon(
                               Icons.lock_rounded,
                               size: 16,
-                              color: const Color(0xFFBDBDBD),
+                              color: LudiColors.inkMuted,
                             )
                           : null,
                     ),
@@ -552,16 +563,16 @@ class _LearnScreenState extends State<LearnScreen> {
                       children: [
                         Text(
                           lesson.localizedTitle,
-                          style: GoogleFonts.nunito(
-                            fontSize: 14,
+                          style: ludiFont(
+                            fontSize: 14.5,
                             fontWeight: unlocked
-                                ? FontWeight.w700
+                                ? FontWeight.w800
                                 : FontWeight.w600,
                             color: completed
-                                ? const Color(0xFF9E9E9E)
+                                ? LudiColors.inkSecondary
                                 : unlocked
-                                ? const Color(0xFF2D2D2D)
-                                : const Color(0xFFBDBDBD),
+                                ? LudiColors.ink
+                                : LudiColors.inkMuted,
                             decoration: completed
                                 ? TextDecoration.lineThrough
                                 : null,
@@ -571,9 +582,9 @@ class _LearnScreenState extends State<LearnScreen> {
                           const SizedBox(height: 2),
                           Text(
                             game.getUnlockConditionText(lesson.id),
-                            style: GoogleFonts.nunito(
-                              fontSize: 11,
-                              color: const Color(0xFFBDBDBD),
+                            style: ludiFont(
+                              fontSize: 11.5,
+                              color: LudiColors.inkMuted,
                             ),
                           ),
                         ],
@@ -581,9 +592,15 @@ class _LearnScreenState extends State<LearnScreen> {
                     ),
                   ),
                   if (completed)
-                    Icon(
+                    const Icon(
                       Icons.check_circle_rounded,
-                      color: const Color(0xFF2E7D32),
+                      color: LudiColors.jade,
+                      size: 20,
+                    )
+                  else if (unlocked)
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: LudiColors.inkMuted,
                       size: 20,
                     ),
                 ],
@@ -601,61 +618,77 @@ class _LearnScreenState extends State<LearnScreen> {
     if (lesson == null) return const SizedBox.shrink();
 
     final titleText = game.isReviewMode
-        ? 'Review: Wrong Answers'
+        ? AppI18n.t('practice.weaknessReview')
         : lesson.localizedTitle;
 
-    // Find stage color for dynamic background
-    Color stageColor = const Color(0xFF4CAF50);
+    // Find stage color for subtle top accent
+    Color stageColor = LudiColors.jade;
     try {
       final stage = game.stages.firstWhere((s) => s.id == lesson.stageId);
       stageColor = stage.color;
     } catch (_) {}
 
+    final isCelebration =
+        game.quizFinished &&
+        !game.isReviewMode &&
+        game.correctAnswers >= (game.currentQuestions.length / 2);
+
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.close_rounded),
-          onPressed: () {
-            if (game.isReviewMode) {
-              game.exitReview();
-            }
-            game.clearLesson();
-          },
-        ),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                titleText,
-                style: GoogleFonts.nunito(
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF4CAF50),
-                ),
-                overflow: TextOverflow.ellipsis,
+      backgroundColor: LudiColors.ivoryCanvas,
+      appBar: isCelebration
+          ? null
+          : AppBar(
+              backgroundColor: LudiColors.ivoryElevated,
+              surfaceTintColor: Colors.transparent,
+              bottom: const PreferredSize(
+                preferredSize: Size.fromHeight(1),
+                child: Divider(height: 1, color: LudiColors.warmBorder),
+              ),
+              leading: IconButton(
+                icon: const Icon(Icons.close_rounded, color: LudiColors.ink),
+                onPressed: () {
+                  if (game.isReviewMode) {
+                    game.exitReview();
+                  }
+                  game.clearLesson();
+                },
+              ),
+              title: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      titleText,
+                      style: ludiFont(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        color: LudiColors.jadeDeep,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  // Hearts indicator (hidden in review mode)
+                  if (!game.isReviewMode) _buildHeartsIndicator(game),
+                ],
               ),
             ),
-            const SizedBox(width: 12),
-            // Hearts indicator (hidden in review mode)
-            if (!game.isReviewMode) _buildHeartsIndicator(game),
-          ],
-        ),
-      ),
       body: GestureDetector(
         // Gary 2026-11-24 (P1): the whole lesson body advances the dialogue,
         // not just the narrow dialogue column on the left.
         behavior: HitTestBehavior.opaque,
         onTap: _canAdvanceDialogue(game) ? () => _advanceDialogue(game) : null,
         child: Container(
-          // Fill the body: without an explicit size the dialogue column only
-          // grew to the width of its bubble, leaving a dead strip on the right.
           width: double.infinity,
           height: double.infinity,
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [stageColor.withAlpha(8), Colors.white],
+              colors: [
+                Color.lerp(LudiColors.ivoryCanvas, stageColor, 0.04)!,
+                LudiColors.ivoryCanvas,
+              ],
             ),
           ),
           child: Column(
@@ -686,26 +719,27 @@ class _LearnScreenState extends State<LearnScreen> {
 
     if (isPremium) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF3E0),
-          borderRadius: BorderRadius.circular(10),
+          color: LudiColors.goldTint,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: LudiColors.goldBorder),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
               Icons.favorite_rounded,
-              color: Color(0xFFE65100),
-              size: 16,
+              color: LudiColors.goldText,
+              size: 15,
             ),
             const SizedBox(width: 4),
             Text(
               '∞',
-              style: GoogleFonts.nunito(
+              style: ludiFont(
                 fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFFE65100),
+                fontWeight: FontWeight.w900,
+                color: LudiColors.goldText,
               ),
             ),
           ],
@@ -716,8 +750,11 @@ class _LearnScreenState extends State<LearnScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: hearts <= 1 ? const Color(0xFFFFEBEE) : const Color(0xFFFFF0F0),
-        borderRadius: BorderRadius.circular(10),
+        color: hearts <= 1 ? LudiColors.coralTint : LudiColors.ivorySurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: hearts <= 1 ? LudiColors.coralBorder : LudiColors.warmBorder,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -729,10 +766,8 @@ class _LearnScreenState extends State<LearnScreen> {
               i < hearts
                   ? Icons.favorite_rounded
                   : Icons.favorite_border_rounded,
-              size: 16,
-              color: i < hearts
-                  ? const Color(0xFFE53935)
-                  : const Color(0xFFBDBDBD),
+              size: 15,
+              color: i < hearts ? LudiColors.coral : LudiColors.warmBorderStrong,
             ),
           ),
         ),
@@ -759,12 +794,17 @@ class _LearnScreenState extends State<LearnScreen> {
 
   /// True while the lesson is showing a dialogue step that can be advanced.
   bool _canAdvanceDialogue(GameState game) =>
+      !_showLessonIntro &&
       !game.quizFinished &&
       !game.showFailure &&
       game.dialogueIndex < game.dialogue.length;
 
   void _advanceDialogue(GameState game) {
-    if (!_canAdvanceDialogue(game)) return;
+    if (game.quizFinished ||
+        game.showFailure ||
+        game.dialogueIndex >= game.dialogue.length) {
+      return;
+    }
     _audio.playTap();
     final advanced = game.advanceDialogue();
     if (!advanced) {
@@ -793,8 +833,9 @@ class _LearnScreenState extends State<LearnScreen> {
         text.contains('strategy') ||
         text.contains('proud') ||
         text.contains('congrat');
-    if (hasKeyword)
+    if (hasKeyword) {
       return _getMascotExpression(game.dialogue[game.dialogueIndex].text);
+    }
     const rotation = <MascotExpression>[
       MascotExpression.content,
       MascotExpression.thinking,
@@ -816,101 +857,67 @@ class _LearnScreenState extends State<LearnScreen> {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: Container(
-          width: 460,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFEEEEEE)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              MascotWidget(
-                size: MascotSize.medium.value,
-                expression: MascotExpression.content,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF2D2D2D),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: LudiCard(
+            bottomLip: true,
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+            borderRadius: 22,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MascotWidget(
+                  size: MascotSize.medium.value,
+                  expression: MascotExpression.content,
+                  framed: true,
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '$questionCount questions',
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF757575),
+                const SizedBox(height: 18),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: LudiText.heading(color: LudiColors.ink),
                 ),
-              ),
-              if (best > 0) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                const SizedBox(height: 8),
+                LudiBadge(
+                  label: _bi('$questionCount questions', '共 $questionCount 題'),
+                  icon: Icons.quiz_outlined,
+                  backgroundColor: LudiColors.ivorySurface,
+                  foregroundColor: LudiColors.inkSecondary,
+                  borderColor: LudiColors.warmBorder,
+                ),
+                if (best > 0) ...[
+                  const SizedBox(height: 10),
+                  LudiBadge(
+                    label: _bi('Best so far: $best%', '最佳成績：$best%'),
+                    icon: Icons.emoji_events_rounded,
+                    backgroundColor: LudiColors.goldTint,
+                    foregroundColor: LudiColors.goldText,
+                    borderColor: LudiColors.goldBorder,
                   ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF8E1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                ],
+                const SizedBox(height: 24),
+                Ludi3DButton(
+                  label: _bi('Start', '開始'),
+                  icon: Icons.play_arrow_rounded,
+                  onPressed: () => setState(() => _showLessonIntro = false),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _showLessonIntro = false;
+                    _advanceDialogue(game);
+                  }),
                   child: Text(
-                    'Best so far: $best%',
-                    style: GoogleFonts.nunito(
-                      fontSize: 12,
+                    _bi('Skip the lesson intro', '略過導讀直接測驗'),
+                    style: ludiFont(
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFFF57F17),
+                      color: LudiColors.inkMuted,
                     ),
                   ),
                 ),
               ],
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => setState(() => _showLessonIntro = false),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF58CC02),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(
-                    'Start',
-                    style: GoogleFonts.nunito(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: () => setState(() {
-                  _showLessonIntro = false;
-                  _advanceDialogue(game);
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'Skip the lesson intro',
-                    style: GoogleFonts.nunito(
-                      fontSize: 12,
-                      color: const Color(0xFF9E9E9E),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -921,95 +928,176 @@ class _LearnScreenState extends State<LearnScreen> {
     final msg = game.dialogue[game.dialogueIndex];
     final isSpeaker = msg.speaker == 'mj';
     final expression = _expressionFor(game);
+    final totalSteps = game.dialogue.length;
+    final progress = totalSteps > 0
+        ? ((game.dialogueIndex + 1) / totalSteps).clamp(0.0, 1.0)
+        : 1.0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: TweenAnimationBuilder<double>(
-        key: ValueKey(game.dialogueIndex),
-        tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOut,
-        builder: (context, value, child) {
-          return Opacity(
-            opacity: value,
-            child: Transform.translate(
-              offset: Offset(0, 30 * (1 - value)),
-              child: child,
-            ),
-          );
-        },
-        child: Column(
-          children: [
-            const Spacer(),
-            if (isSpeaker)
-              MascotWidget(
-                size: MascotSize.medium.value,
-                expression: expression,
-              )
-            else
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8B93E),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(15),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            children: [
+              // Clean lesson dialogue progress bar
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 7,
+                        backgroundColor: LudiColors.warmBorder,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          LudiColors.jade,
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-                child: Center(
-                  child: Text('🙋', style: GoogleFonts.nunito(fontSize: 36)),
-                ),
-              ),
-            const SizedBox(height: 8),
-            Text(
-              isSpeaker ? 'Ludi Sensei' : 'You',
-              style: GoogleFonts.nunito(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: isSpeaker
-                    ? const Color(0xFF4CAF50)
-                    : const Color(0xFFE8B93E),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              constraints: const BoxConstraints(maxWidth: 400),
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(12),
-                    blurRadius: 12,
-                    offset: const Offset(0, 3),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '${game.dialogueIndex + 1} / $totalSteps',
+                    style: ludiFont(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: LudiColors.inkSecondary,
+                    ),
                   ),
                 ],
               ),
-              child: _buildDialogueBubble(msg),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Tap to continue',
-              style: GoogleFonts.nunito(
-                fontSize: 12,
-                color: const Color(0xFFBDBDBD),
+              const Spacer(),
+              TweenAnimationBuilder<double>(
+                key: ValueKey(game.dialogueIndex),
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, child) {
+                  return Opacity(
+                    opacity: value,
+                    child: Transform.translate(
+                      offset: Offset(0, 20 * (1 - value)),
+                      child: child,
+                    ),
+                  );
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isSpeaker)
+                      MascotWidget(
+                        size: 108,
+                        expression: expression,
+                        framed: true,
+                      )
+                    else
+                      Container(
+                        width: 82,
+                        height: 82,
+                        decoration: BoxDecoration(
+                          color: LudiColors.goldTint,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: LudiColors.goldBorder,
+                            width: 2.5,
+                          ),
+                          boxShadow: LudiShadows.card,
+                        ),
+                        child: const Icon(
+                          Icons.person_rounded,
+                          color: LudiColors.goldText,
+                          size: 40,
+                        ),
+                      ),
+                    const SizedBox(height: 10),
+                    LudiBadge(
+                      label: isSpeaker
+                          ? _bi('Ludi Sensei', 'Ludi 導師')
+                          : AppI18n.t('room.you'),
+                      backgroundColor: isSpeaker
+                          ? LudiColors.jadeTint
+                          : LudiColors.goldTint,
+                      foregroundColor: isSpeaker
+                          ? LudiColors.jadeDeep
+                          : LudiColors.goldText,
+                      borderColor: isSpeaker
+                          ? LudiColors.jadeBorder
+                          : LudiColors.goldBorder,
+                    ),
+                    const SizedBox(height: 12),
+                    // Speech bubble pointer + elevated card
+                    CustomPaint(
+                      size: const Size(18, 9),
+                      painter: _SpeechTailPainter(
+                        fillColor: LudiColors.ivoryElevated,
+                        borderColor: isSpeaker
+                            ? LudiColors.jadeBorder
+                            : LudiColors.goldBorder,
+                      ),
+                    ),
+                    LudiCard(
+                      bottomLip: true,
+                      borderColor: isSpeaker
+                          ? LudiColors.jadeBorder
+                          : LudiColors.goldBorder,
+                      lipColor: isSpeaker
+                          ? LudiColors.jadeBorder
+                          : LudiColors.goldBorder,
+                      padding: const EdgeInsets.all(20),
+                      borderRadius: 20,
+                      child: _buildDialogueBubble(msg),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Spacer(),
-          ],
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: LudiColors.ivoryElevated,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: LudiColors.warmBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _bi('Tap anywhere to continue', '輕觸畫面繼續'),
+                      style: ludiFont(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: LudiColors.inkMuted,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.touch_app_rounded,
+                      size: 14,
+                      color: LudiColors.jade,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
         ),
       ),
     );
   }
 
   /// Parse dialogue text, replacing {{tile_id}} markers with tile image widgets.
-  List<InlineSpan> _parseDialogueText(String text) => parseTileMarkers(text);
+  List<InlineSpan> _parseDialogueText(String text) => parseTileMarkers(
+    text,
+    fontSize: 15.5,
+    height: 1.55,
+    color: LudiColors.ink,
+    fontWeight: FontWeight.w600,
+  );
 
   Widget _buildDialogueBubble(DialogueMessage msg) {
     return Column(
@@ -1018,14 +1106,21 @@ class _LearnScreenState extends State<LearnScreen> {
       children: [
         Text.rich(TextSpan(children: _parseDialogueText(msg.text))),
         if (msg.tileIds != null && msg.tileIds!.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Center(
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            decoration: BoxDecoration(
+              color: LudiColors.ivoryCanvas,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: LudiColors.warmBorder),
+            ),
             child: Wrap(
-              spacing: 3,
+              spacing: 4,
               runSpacing: 6,
               alignment: WrapAlignment.center,
               children: msg.tileIds!
-                  .map((id) => MahjongTile(tileId: id, size: 52))
+                  .map((id) => MahjongTile(tileId: id, size: 50))
                   .toList(),
             ),
           ),
@@ -1092,6 +1187,10 @@ class _LearnScreenState extends State<LearnScreen> {
 
     final q = game.currentQuestions[game.currentQuestionIndex];
     final prompt = splitTrailingHand(q.question);
+    final total = game.currentQuestions.length;
+    final progress = total > 0
+        ? ((game.currentQuestionIndex + 1) / total).clamp(0.0, 1.0)
+        : 1.0;
 
     // Initialize shuffled tiles for ordering questions
     if (q.type == QuizType.tileOrdering &&
@@ -1102,77 +1201,123 @@ class _LearnScreenState extends State<LearnScreen> {
       _shuffledOrderingTiles = tiles;
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 8),
-          // Progress
-          Row(
-            children: [
-              Text(
-                game.isReviewMode
-                    ? 'Review ${game.currentQuestionIndex + 1} / ${game.currentQuestions.length}'
-                    : 'Question ${game.currentQuestionIndex + 1} / ${game.currentQuestions.length}',
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF4CAF50),
-                ),
-              ),
-              const Spacer(),
-              Row(
-                children: List.generate(
-                  game.currentQuestions.length,
-                  (i) => Container(
-                    width: 8,
-                    height: 8,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i <= game.currentQuestionIndex
-                          ? const Color(0xFF4CAF50)
-                          : const Color(0xFFE0E0E0),
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Clean linear progress bar + pill label
+                    Row(
+                      children: [
+                        LudiBadge(
+                          label: game.isReviewMode
+                              ? _bi(
+                                  'Review ${game.currentQuestionIndex + 1} / $total',
+                                  '複習 ${game.currentQuestionIndex + 1} / $total',
+                                )
+                              : _bi(
+                                  'Question ${game.currentQuestionIndex + 1} / $total',
+                                  '第 ${game.currentQuestionIndex + 1} / $total 題',
+                                ),
+                          backgroundColor: LudiColors.jadeTint,
+                          foregroundColor: LudiColors.jadeDeep,
+                          borderColor: LudiColors.jadeBorder,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 8,
+                              backgroundColor: LudiColors.warmBorder,
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                LudiColors.jadeBright,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                    const SizedBox(height: 18),
+                    // Elevated prompt card
+                    LudiCard(
+                      padding: const EdgeInsets.all(18),
+                      borderRadius: 18,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            TextSpan(
+                              children: parseTileMarkers(
+                                prompt.text,
+                                fontSize: 16.5,
+                                height: 1.45,
+                                fontWeight: FontWeight.w800,
+                                color: LudiColors.ink,
+                              ),
+                            ),
+                          ),
+                          if (prompt.handTiles.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: LudiColors.ivoryCanvas,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(
+                                  color: LudiColors.warmBorder,
+                                ),
+                              ),
+                              child: Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 3,
+                                runSpacing: 4,
+                                children: [
+                                  for (final tile in prompt.handTiles)
+                                    MahjongTile(tileId: tile, size: 36),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // ── Render by question type (one dispatch table, see
+                    // buildQuestionInput) ──
+                    buildQuestionInput(
+                      question: q,
+                      config: _questionInputConfig(game, q),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          // Question (supports {{tile_id}} markers). A trailing run of tiles is
-          // the player's hand; it is laid out separately so it stays grouped.
-          Text.rich(
-            TextSpan(children: _parseDialogueText(prompt.text)),
-            style: GoogleFonts.nunito(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF2D2D2D),
             ),
           ),
-          if (prompt.handTiles.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 4,
-              runSpacing: 4,
-              children: [
-                for (final tile in prompt.handTiles)
-                  MahjongTile(tileId: tile, size: 36),
-              ],
-            ),
-          ],
-          const SizedBox(height: 20),
-
-          // ── Render by question type (one dispatch table, see
-          // buildQuestionInput) ──
-          buildQuestionInput(
-            question: q,
-            config: _questionInputConfig(game, q),
-          ),
-        ],
-      ),
+        ),
+        // Tactile bottom answer feedback banner
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: _feedbackActive && _feedbackCorrect != null
+              ? _AnswerFeedbackBar(
+                  isCorrect: _feedbackCorrect!,
+                  explanation: q.explanation,
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 
@@ -1294,12 +1439,10 @@ class _LearnScreenState extends State<LearnScreen> {
         : 0;
     final passed = correct >= totalQuestions / 2;
 
-    // ── Celebration screen for passed normal-mode lessons ──
     if (passed && !game.isReviewMode) {
       return _buildCelebrationView(game, correct, totalQuestions, accuracy);
     }
 
-    // ── Review mode or not-passed: keep the classic result screen ──
     return _buildClassicResultView(
       game,
       correct,
@@ -1310,7 +1453,7 @@ class _LearnScreenState extends State<LearnScreen> {
     );
   }
 
-  // ═══ Celebration View (matches the design mockup) ═══
+  // ═══ Celebration View ═══
   Widget _buildCelebrationView(
     GameState game,
     int correct,
@@ -1322,182 +1465,144 @@ class _LearnScreenState extends State<LearnScreen> {
     final secs = (elapsed % 60).toString().padLeft(2, '0');
     final timeStr = '$mins:$secs';
 
-    // Stars based on accuracy
     int stars = 1;
-    if (accuracy >= 90)
+    if (accuracy >= 90) {
       stars = 3;
-    else if (accuracy >= 70)
+    } else if (accuracy >= 70) {
       stars = 2;
+    }
 
     return Stack(
       children: [
-        // Green gradient background
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFF66BB6A), Color(0xFF4CAF50), Color(0xFF388E3C)],
+              colors: [LudiColors.jadeBright, LudiColors.jade, LudiColors.jadeDeep],
             ),
           ),
         ),
-        // Confetti decorations
         ..._buildConfetti(),
-        // Content
         SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 20,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox(height: 20),
-                      // Panda mascot celebrating
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0.8, end: 1.0),
-                        duration: const Duration(milliseconds: 600),
-                        curve: Curves.elasticOut,
-                        builder: (context, scale, child) {
-                          return Transform.scale(scale: scale, child: child);
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SizedBox(height: 12),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0.82, end: 1.0),
+                      duration: const Duration(milliseconds: 550),
+                      curve: Curves.elasticOut,
+                      builder: (context, scale, child) {
+                        return Transform.scale(scale: scale, child: child);
+                      },
+                      child: const MascotWidget(
+                        expression: MascotExpression.excited,
+                        size: 136,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      AppI18n.t('lessonComplete.title'),
+                      textAlign: TextAlign.center,
+                      style: ludiFont(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    LudiCard(
+                      bottomLip: true,
+                      lipColor: LudiColors.jadeDeep.withAlpha(110),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 22,
+                        horizontal: 20,
+                      ),
+                      borderRadius: 22,
+                      child: Column(
+                        children: [
+                          _celebrationStatRow(
+                            Icons.bolt_rounded,
+                            '+20 XP',
+                            LudiColors.gold,
+                          ),
+                          const SizedBox(height: 14),
+                          _celebrationStarsRow(stars),
+                          const SizedBox(height: 14),
+                          _celebrationStatRow(
+                            Icons.timer_rounded,
+                            timeStr,
+                            LudiColors.sky,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    Ludi3DButton(
+                      label: AppI18n.t('lessonComplete.continue'),
+                      backgroundColor: LudiColors.ivoryElevated,
+                      lipColor: const Color(0xFFD5E3DA),
+                      foregroundColor: LudiColors.jadeDeep,
+                      onPressed: () {
+                        _audio.playStageComplete();
+                        setState(() {
+                          _selectedOptions.clear();
+                          _shuffledOrderingTiles = [];
+                          _orderingSubmitted = false;
+                        });
+                        final nextId = game.getNextLessonId();
+                        if (nextId != null) {
+                          _openLesson(game, nextId);
+                        } else {
+                          game.clearLesson();
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: OutlinedButton(
+                        onPressed: () {
+                          _audio.playTap();
+                          setState(() {
+                            _selectedOptions.clear();
+                            _shuffledOrderingTiles = [];
+                            _orderingSubmitted = false;
+                          });
+                          game.clearLesson();
                         },
-                        child: const MascotWidget(
-                          expression: MascotExpression.excited,
-                          size: 140,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Title
-                      Text(
-                        AppI18n.t('lessonComplete.title'),
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.nunito(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          height: 1.3,
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      // Stats card
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 24,
-                          horizontal: 20,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withAlpha(30),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          children: [
-                            // XP
-                            _celebrationStatRow(
-                              Icons.bolt_rounded,
-                              '+20 XP',
-                              const Color(0xFFE8B93E),
-                            ),
-                            const SizedBox(height: 16),
-                            // Stars
-                            _celebrationStarsRow(stars),
-                            const SizedBox(height: 16),
-                            // Time
-                            _celebrationStatRow(
-                              Icons.timer_rounded,
-                              timeStr,
-                              const Color(0xFF42A5F5),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 36),
-                      // Continue Learning button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            _audio.playStageComplete();
-                            setState(() {
-                              _selectedOptions.clear();
-                              _shuffledOrderingTiles = [];
-                              _orderingSubmitted = false;
-                            });
-                            final nextId = game.getNextLessonId();
-                            if (nextId != null) {
-                              _openLesson(game, nextId);
-                            } else {
-                              game.clearLesson();
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF2E7D32),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            elevation: 0,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: Colors.white.withAlpha(200),
+                            width: 1.8,
                           ),
-                          child: Text(
-                            AppI18n.t('lessonComplete.continue'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
+                        child: Text(
+                          AppI18n.t('lessonComplete.backToMap'),
+                          style: ludiFont(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      // Back to Lesson Map button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            _audio.playTap();
-                            setState(() {
-                              _selectedOptions.clear();
-                              _shuffledOrderingTiles = [];
-                              _orderingSubmitted = false;
-                            });
-                            game.clearLesson();
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(
-                              color: Colors.white,
-                              width: 2,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: Text(
-                            AppI18n.t('lessonComplete.backToMap'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ],
@@ -1512,10 +1617,10 @@ class _LearnScreenState extends State<LearnScreen> {
         const SizedBox(width: 8),
         Text(
           value,
-          style: GoogleFonts.nunito(
+          style: ludiFont(
             fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: const Color(0xFF2D2D2D),
+            fontWeight: FontWeight.w900,
+            color: LudiColors.ink,
           ),
         ),
       ],
@@ -1531,8 +1636,8 @@ class _LearnScreenState extends State<LearnScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Icon(
             filled ? Icons.star_rounded : Icons.star_outline_rounded,
-            color: filled ? const Color(0xFFE8B93E) : const Color(0xFFE0E0E0),
-            size: 36,
+            color: filled ? LudiColors.gold : LudiColors.warmBorderStrong,
+            size: 38,
           ),
         );
       }),
@@ -1540,18 +1645,18 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   List<Widget> _buildConfetti() {
-    final rng = Random();
-    final colors = [
-      const Color(0xFFFFD54F),
-      const Color(0xFFFFCA28),
-      const Color(0xFFFFFFFF),
-      const Color(0xFFA5D6A7),
-      const Color(0xFFFFAB91),
+    final rng = Random(42);
+    const colors = [
+      LudiColors.goldBright,
+      LudiColors.gold,
+      Colors.white,
+      LudiColors.jadeBorder,
+      Color(0xFFFFAB91),
     ];
-    return List.generate(20, (i) {
-      final left = rng.nextDouble() * 100;
-      final top = rng.nextDouble() * 60;
-      final size = 6.0 + rng.nextDouble() * 8;
+    return List.generate(18, (i) {
+      final left = rng.nextDouble() * 340;
+      final top = rng.nextDouble() * 140;
+      final size = 6.0 + rng.nextDouble() * 7;
       final color = colors[i % colors.length];
       final isCircle = i % 3 == 0;
       return Positioned(
@@ -1561,7 +1666,7 @@ class _LearnScreenState extends State<LearnScreen> {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: color.withAlpha(120),
+            color: color.withAlpha(110),
             shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
             borderRadius: isCircle ? null : BorderRadius.circular(2),
           ),
@@ -1579,311 +1684,246 @@ class _LearnScreenState extends State<LearnScreen> {
     int accuracy,
     bool passed,
   ) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Score circle with pulse animation
-          _PulseScoreCircle(
-            correct: correct,
-            totalQuestions: totalQuestions,
-            passed: passed,
-          ),
-          const SizedBox(height: 16),
-
-          Text(
-            game.isReviewMode
-                ? 'Review Complete!'
-                : passed
-                ? 'Great Job!'
-                : 'Keep Trying!',
-            style: GoogleFonts.nunito(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: passed ? const Color(0xFF4CAF50) : const Color(0xFFE8B93E),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Stats cards
-          Row(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 540),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _buildStatCard(
-                'Accuracy',
-                '$accuracy%',
-                passed ? const Color(0xFF2E7D32) : const Color(0xFFE8B93E),
+              _PulseScoreCircle(
+                correct: correct,
+                totalQuestions: totalQuestions,
+                passed: passed,
               ),
-              const SizedBox(width: 12),
-              _buildStatCard('Correct', '$correct', const Color(0xFF2E7D32)),
-              const SizedBox(width: 12),
-              _buildStatCard(
-                'Wrong',
-                '$wrong',
-                wrong > 0 ? const Color(0xFF4CAF50) : const Color(0xFF9E9E9E),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
-          // XP info (only in normal mode)
-          if (!game.isReviewMode) ...[
-            Text(
-              '+${passed ? 20 : 5} XP',
-              style: GoogleFonts.nunito(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFFE8B93E),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-
-          // Wrong answer explanations
-          if (wrong > 0) ...[
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF9E6),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFFE8B93E).withAlpha(80),
+              Text(
+                game.isReviewMode
+                    ? AppI18n.t('practice.reviewComplete')
+                    : passed
+                    ? _bi('Great Job!', '做得好！')
+                    : AppI18n.t('lessonComplete.keepTrying'),
+                style: LudiText.heading(
+                  color: passed ? LudiColors.jadeDeep : LudiColors.goldText,
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 14),
+
+              // Stats cards
+              Row(
                 children: [
-                  Row(
+                  _buildStatCard(
+                    _bi('Accuracy', '準確度'),
+                    '$accuracy%',
+                    passed ? LudiColors.jade : LudiColors.goldText,
+                  ),
+                  const SizedBox(width: 10),
+                  _buildStatCard(
+                    _bi('Correct', '答對'),
+                    '$correct',
+                    LudiColors.jade,
+                  ),
+                  const SizedBox(width: 10),
+                  _buildStatCard(
+                    _bi('Wrong', '答錯'),
+                    '$wrong',
+                    wrong > 0 ? LudiColors.coral : LudiColors.inkMuted,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // XP info (only in normal mode)
+              if (!game.isReviewMode) ...[
+                LudiBadge(
+                  label: '+${passed ? 20 : 5} XP',
+                  icon: Icons.bolt_rounded,
+                  backgroundColor: LudiColors.goldTint,
+                  foregroundColor: LudiColors.goldText,
+                  borderColor: LudiColors.goldBorder,
+                  fontSize: 13,
+                ),
+                const SizedBox(height: 10),
+              ],
+
+              // Wrong answer explanations
+              if (wrong > 0) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: LudiColors.goldTint,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: LudiColors.goldBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.lightbulb_rounded,
-                        color: Color(0xFFE8B93E),
-                        size: 20,
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.lightbulb_rounded,
+                            color: LudiColors.gold,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            AppI18n.t('practice.reviewMistakes'),
+                            style: ludiFont(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: LudiColors.goldText,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Review Mistakes',
-                        style: GoogleFonts.nunito(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF8D6E00),
+                      const SizedBox(height: 10),
+                      ...List.generate(wrong > 3 ? 3 : wrong, (i) {
+                        final waList = game.wrongAnswers;
+                        if (i < waList.length) {
+                          final wa = waList[waList.length - 1 - i];
+                          return _buildWrongAnswerItem(game, wa);
+                        }
+                        return const SizedBox.shrink();
+                      }),
+                      if (wrong > 3)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            _bi('...and ${wrong - 3} more', '⋯⋯還有 ${wrong - 3} 題'),
+                            style: ludiFont(
+                              fontSize: 12,
+                              color: LudiColors.inkMuted,
+                            ),
+                          ),
                         ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 22),
+
+              // Action buttons
+              if (game.isReviewMode) ...[
+                Ludi3DButton(
+                  label: AppI18n.t('common.done'),
+                  onPressed: () {
+                    game.exitReview();
+                    game.clearLesson();
+                  },
+                ),
+                const SizedBox(height: 12),
+                Ludi3DButton.outlined(
+                  label: _bi('Retry Review', '重新複習'),
+                  foregroundColor: LudiColors.jadeDeep,
+                  borderColor: LudiColors.jadeBorder,
+                  lipColor: LudiColors.jadeBorder,
+                  onPressed: () {
+                    game.exitReview();
+                    game.startWrongAnswerReview();
+                  },
+                ),
+              ] else ...[
+                Ludi3DButton(
+                  label: AppI18n.t('lessonComplete.retry'),
+                  onPressed: () => game.retryQuiz(),
+                ),
+                const SizedBox(height: 12),
+
+                if (wrong > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Ludi3DButton.outlined(
+                      label: '${AppI18n.t('lessonComplete.reviewWrong')} ($wrong)',
+                      icon: Icons.replay_rounded,
+                      foregroundColor: LudiColors.goldText,
+                      borderColor: LudiColors.goldBorder,
+                      lipColor: LudiColors.goldBorder,
+                      onPressed: () {
+                        game.startWrongAnswerReview();
+                        setState(() {
+                          _selectedOptions.clear();
+                          _shuffledOrderingTiles = [];
+                          _orderingSubmitted = false;
+                        });
+                      },
+                    ),
+                  ),
+
+                TextButton(
+                  onPressed: game.hearts > 0
+                      ? () {
+                          setState(() {
+                            _selectedOptions.clear();
+                            _shuffledOrderingTiles = [];
+                            _orderingSubmitted = false;
+                          });
+                          final nextId = game.getNextLessonId();
+                          if (nextId != null) {
+                            _openLesson(game, nextId);
+                          } else {
+                            game.clearLesson();
+                          }
+                        }
+                      : null,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _bi('Next Lesson', '下一課'),
+                        style: ludiFont(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: game.hearts > 0
+                              ? LudiColors.jade
+                              : LudiColors.inkMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 18,
+                        color: game.hearts > 0
+                            ? LudiColors.jade
+                            : LudiColors.inkMuted,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  ...List.generate(wrong > 3 ? 3 : wrong, (i) {
-                    final waList = game.wrongAnswers;
-                    if (i < waList.length) {
-                      final wa = waList[waList.length - 1 - i];
-                      return _buildWrongAnswerItem(game, wa);
-                    }
-                    return const SizedBox.shrink();
-                  }),
-                  if (wrong > 3)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        '...and ${wrong - 3} more',
-                        style: GoogleFonts.nunito(
-                          fontSize: 12,
-                          color: const Color(0xFF9E9E9E),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 20),
-
-          // Action buttons
-          if (game.isReviewMode) ...[
-            // Review mode buttons
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: () {
-                  game.exitReview();
-                  game.clearLesson();
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
                 ),
-                child: Text(
-                  'Done',
-                  style: GoogleFonts.nunito(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton(
-                onPressed: () {
-                  game.exitReview();
-                  game.startWrongAnswerReview();
-                },
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF4CAF50),
-                  side: const BorderSide(color: Color(0xFF4CAF50)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Text(
-                  'Retry Review',
-                  style: GoogleFonts.nunito(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ] else ...[
-            // Normal mode buttons (not passed)
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: () => game.retryQuiz(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Text(
-                  'Retry Quiz',
-                  style: GoogleFonts.nunito(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Review wrong answers button
-            if (wrong > 0)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      game.startWrongAnswerReview();
-                      setState(() {
-                        _selectedOptions.clear();
-                        _shuffledOrderingTiles = [];
-                        _orderingSubmitted = false;
-                      });
-                    },
-                    icon: const Icon(Icons.replay_rounded, size: 18),
-                    label: Text(
-                      'Review Wrong Answers ($wrong)',
-                      style: GoogleFonts.nunito(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFE8B93E),
-                      side: const BorderSide(color: Color(0xFFE8B93E)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-            // Next lesson
-            TextButton(
-              onPressed: game.hearts > 0
-                  ? () {
-                      setState(() {
-                        _selectedOptions.clear();
-                        _shuffledOrderingTiles = [];
-                        _orderingSubmitted = false;
-                      });
-                      final nextId = game.getNextLessonId();
-                      if (nextId != null) {
-                        _openLesson(game, nextId);
-                      } else {
-                        game.clearLesson();
-                      }
-                    }
-                  : null,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Next Lesson',
-                    style: GoogleFonts.nunito(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: game.hearts > 0
-                          ? const Color(0xFF4CAF50)
-                          : const Color(0xFFBDBDBD),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 18,
-                    color: game.hearts > 0
-                        ? const Color(0xFF4CAF50)
-                        : const Color(0xFFBDBDBD),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildStatCard(String label, String value, Color valueColor) {
     return Expanded(
-      child: Container(
+      child: LudiCard(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFEEEEEE)),
-        ),
+        borderRadius: 14,
         child: Column(
           children: [
             Text(
               value,
-              style: GoogleFonts.nunito(
+              style: ludiFont(
                 fontSize: 22,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 color: valueColor,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               label,
-              style: GoogleFonts.nunito(
-                fontSize: 11,
-                color: const Color(0xFF9E9E9E),
+              style: ludiFont(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: LudiColors.inkMuted,
               ),
             ),
           ],
@@ -1893,7 +1933,6 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   Widget _buildWrongAnswerItem(GameState game, WrongAnswer wa) {
-    // Find the lesson and question
     Lesson? lesson;
     try {
       lesson = game.allLessons.firstWhere((l) => l.id == wa.lessonId);
@@ -1912,19 +1951,19 @@ class _LearnScreenState extends State<LearnScreen> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFEEEEEE)),
+          color: LudiColors.ivoryElevated,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: LudiColors.warmBorder),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               q.question,
-              style: GoogleFonts.nunito(
+              style: ludiFont(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF2D2D2D),
+                color: LudiColors.ink,
               ),
             ),
             const SizedBox(height: 6),
@@ -1934,16 +1973,18 @@ class _LearnScreenState extends State<LearnScreen> {
                 children: [
                   const Icon(
                     Icons.check_circle_rounded,
-                    color: Color(0xFF2E7D32),
+                    color: LudiColors.jade,
                     size: 16,
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    'Correct: ${q.options[q.correctIndex]}',
-                    style: GoogleFonts.nunito(
-                      fontSize: 12,
-                      color: const Color(0xFF2E7D32),
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      '${_bi('Correct: ', '正確答案：')}${q.options[q.correctIndex]}',
+                      style: ludiFont(
+                        fontSize: 12,
+                        color: LudiColors.jadeDeep,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -1953,9 +1994,9 @@ class _LearnScreenState extends State<LearnScreen> {
               const SizedBox(height: 4),
               Text(
                 q.explanation!,
-                style: GoogleFonts.nunito(
-                  fontSize: 11,
-                  color: const Color(0xFF757575),
+                style: ludiFont(
+                  fontSize: 11.5,
+                  color: LudiColors.inkSecondary,
                   fontStyle: FontStyle.italic,
                 ),
               ),
@@ -1968,80 +2009,194 @@ class _LearnScreenState extends State<LearnScreen> {
 
   // ── Failure View ──
   Widget _buildFailureView(GameState game) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text('💔', style: GoogleFonts.nunito(fontSize: 64)),
-          const SizedBox(height: 16),
-          Text(
-            'Out of Hearts!',
-            style: GoogleFonts.nunito(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF4CAF50),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Hearts refill daily, or go Premium for unlimited!',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.nunito(
-              fontSize: 14,
-              color: const Color(0xFF757575),
-            ),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PaywallScreen()),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4CAF50),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: Text(
-              'Upgrade to Pro',
-              style: GoogleFonts.nunito(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextButton(
-            onPressed: null,
-            child: Row(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: LudiCard(
+            bottomLip: true,
+            padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
+            borderRadius: 22,
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Next Lesson',
-                  style: GoogleFonts.nunito(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFFBDBDBD),
+                Container(
+                  width: 82,
+                  height: 82,
+                  decoration: BoxDecoration(
+                    color: LudiColors.coralTint,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: LudiColors.coralBorder,
+                      width: 2.5,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.heart_broken_rounded,
+                    color: LudiColors.coral,
+                    size: 42,
                   ),
                 ),
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 18,
-                  color: Color(0xFFBDBDBD),
+                const SizedBox(height: 18),
+                Text(
+                  _bi('Out of Hearts!', '愛心已用完！'),
+                  style: LudiText.heading(color: LudiColors.ink),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _bi(
+                    'Hearts refill daily, or go Pro for unlimited lives!',
+                    '愛心每日自動補充，或升級 Pro 享無限生命！',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: LudiText.subtitle(color: LudiColors.inkSecondary),
+                ),
+                const SizedBox(height: 24),
+                Ludi3DButton.gold(
+                  label: AppI18n.t('settings.upgradeToPro'),
+                  icon: Icons.workspace_premium_rounded,
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const PaywallScreen()),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: () => game.clearLesson(),
+                  child: Text(
+                    AppI18n.t('lessonComplete.backToMap'),
+                    style: ludiFont(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: LudiColors.inkSecondary,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _AnswerFeedbackBar extends StatelessWidget {
+  const _AnswerFeedbackBar({required this.isCorrect, this.explanation});
+
+  final bool isCorrect;
+  final String? explanation;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isCorrect ? LudiColors.jadeTint : LudiColors.coralTint;
+    final border = isCorrect ? LudiColors.jadeBorder : LudiColors.coralBorder;
+    final fg = isCorrect ? LudiColors.jadeDeep : LudiColors.coralText;
+    final iconColor = isCorrect ? LudiColors.jade : LudiColors.coral;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border(top: BorderSide(color: border, width: 1.5)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    isCorrect
+                        ? Icons.check_circle_rounded
+                        : Icons.cancel_rounded,
+                    color: iconColor,
+                    size: 24,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          isCorrect
+                              ? _bi('Correct!', '答對了！')
+                              : _bi('Not quite!', '差一點！'),
+                          style: ludiFont(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: fg,
+                          ),
+                        ),
+                        if (explanation != null && explanation!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            explanation!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: ludiFont(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: fg.withAlpha(220),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SpeechTailPainter extends CustomPainter {
+  const _SpeechTailPainter({
+    required this.fillColor,
+    required this.borderColor,
+  });
+
+  final Color fillColor;
+  final Color borderColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(size.width / 2, 0)
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = fillColor);
+
+    final stroke = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(size.width / 2, 0)
+      ..lineTo(size.width, size.height);
+    canvas.drawPath(
+      stroke,
+      Paint()
+        ..color = borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SpeechTailPainter oldDelegate) =>
+      oldDelegate.fillColor != fillColor ||
+      oldDelegate.borderColor != borderColor;
 }
 
 class _PulseScoreCircle extends StatefulWidget {
@@ -2069,11 +2224,11 @@ class _PulseScoreCircleState extends State<_PulseScoreCircle>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
+      duration: const Duration(milliseconds: 900),
     );
     _animation = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.05), weight: 50),
-      TweenSequenceItem(tween: Tween(begin: 1.05, end: 1.0), weight: 50),
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.04), weight: 50),
+      TweenSequenceItem(tween: Tween(begin: 1.04, end: 1.0), weight: 50),
     ]).animate(_controller);
     _controller.repeat();
   }
@@ -2099,16 +2254,14 @@ class _PulseScoreCircleState extends State<_PulseScoreCircle>
           shape: BoxShape.circle,
           gradient: LinearGradient(
             colors: passed
-                ? [const Color(0xFF4CAF50), const Color(0xFF66BB6A)]
-                : [const Color(0xFFE8B93E), const Color(0xFFFFCA28)],
+                ? const [LudiColors.jadeBright, LudiColors.jade]
+                : const [LudiColors.goldBright, LudiColors.gold],
           ),
           boxShadow: [
             BoxShadow(
-              color:
-                  (passed ? const Color(0xFF4CAF50) : const Color(0xFFE8B93E))
-                      .withAlpha(40),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
+              color: (passed ? LudiColors.jade : LudiColors.gold).withAlpha(55),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -2118,7 +2271,7 @@ class _PulseScoreCircleState extends State<_PulseScoreCircle>
             children: [
               Text(
                 '${widget.correct}',
-                style: GoogleFonts.nunito(
+                style: ludiFont(
                   fontSize: 36,
                   fontWeight: FontWeight.w900,
                   color: Colors.white,
@@ -2127,10 +2280,10 @@ class _PulseScoreCircleState extends State<_PulseScoreCircle>
               ),
               Text(
                 '/ ${widget.totalQuestions}',
-                style: GoogleFonts.nunito(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white.withAlpha(180),
+                style: ludiFont(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white.withAlpha(200),
                 ),
               ),
             ],

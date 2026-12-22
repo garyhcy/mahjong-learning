@@ -1,17 +1,19 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../models/mahjong_data.dart';
+import '../services/app_i18n.dart';
+import '../theme/ludi_theme.dart';
 import 'mascot_widget.dart';
 
-/// The learning path, drawn as tiles laid along a winding table trail.
+/// The learning path, drawn as tactile 3D mahjong tiles laid along a winding
+/// Warm Jade & Ivory table trail.
 ///
-/// Each stage is a face-up mahjong tile: ivory when available, stage-coloured
-/// when it is the one to play, gold when cleared, face-down when still locked.
-/// The route between tiles is a pale felt ribbon, solid once travelled and
-/// dashed while it waits.
+/// Each stage is a carved mahjong tile: ivory when available, stage-coloured
+/// when it is the active stage, imperial gold when cleared, and face-down stone
+/// when still locked. The route between tiles is a soft ivory ribbon, solid
+/// jade once travelled and dashed stone while it waits.
 class StageMap extends StatefulWidget {
   final List<LearningStage> stages;
   final int currentIndex;
@@ -34,14 +36,14 @@ class StageMap extends StatefulWidget {
 
 class _StageMapState extends State<StageMap>
     with SingleTickerProviderStateMixin {
-  static const double _pitch = 150;
-  static const double _tileW = 68;
-  static const double _tileH = 94;
+  static const double _pitch = 154;
+  static const double _tileW = StageMapGeometry.tileW;
+  static const double _tileH = StageMapGeometry.tileH;
   static const double _topPad = 12;
 
   late final AnimationController _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: const Duration(milliseconds: 850),
   );
 
   @override
@@ -124,7 +126,7 @@ class _StageMapState extends State<StageMap>
     final locked = !stage.isUnlocked;
     final current = i == widget.currentIndex;
 
-    final labelWidth = math.min(210.0, width - 16);
+    final labelWidth = math.min(216.0, width - 16);
     final labelLeft = (center.dx - labelWidth / 2).clamp(
       8.0,
       width - labelWidth - 8,
@@ -164,8 +166,8 @@ class _StageMapState extends State<StageMap>
               ),
               if (current)
                 Positioned(
-                  left: center.dx + 38,
-                  top: _topPad - 12,
+                  left: center.dx + 40,
+                  top: _topPad - 10,
                   child: const IgnorePointer(
                     child: MascotWidget(
                       expression: MascotExpression.wink,
@@ -175,7 +177,7 @@ class _StageMapState extends State<StageMap>
                 ),
               Positioned(
                 left: labelLeft,
-                top: _topPad + _tileH + 8,
+                top: _topPad + _tileH + 9,
                 width: labelWidth,
                 child: _StageLabel(
                   stage: stage,
@@ -223,23 +225,39 @@ class _StageTileState extends State<_StageTile> {
   @override
   Widget build(BuildContext context) {
     final stage = widget.stage;
-    final face = widget.completed
-        ? const Color(0xFFFFF6DC)
+    const double lipDepth = 5.0;
+
+    final Color face = widget.completed
+        ? LudiColors.goldTint
         : widget.current
         ? stage.color
         : widget.locked
-        ? const Color(0xFFECE7DA)
-        : const Color(0xFFFFFDF7);
-    final border = widget.completed
-        ? const Color(0xFFE0A526)
+        ? const Color(0xFFECE7DB)
+        : LudiColors.ivoryElevated;
+
+    final Color border = widget.completed
+        ? LudiColors.gold
         : widget.locked
-        ? const Color(0xFFD3CCBB)
-        : stage.color;
-    final fg = widget.current
+        ? const Color(0xFFD5CEBE)
+        : widget.current
+        ? Color.lerp(stage.color, Colors.black, 0.14)!
+        : stage.color.withAlpha(185);
+
+    final Color lipColor = widget.completed
+        ? LudiColors.goldLip
+        : widget.locked
+        ? const Color(0xFFCBC3B1)
+        : widget.current
+        ? Color.lerp(stage.color, Colors.black, 0.30)!
+        : Color.lerp(stage.color, const Color(0xFF8C8472), 0.45)!;
+
+    final Color fg = widget.current
         ? Colors.white
         : widget.locked
-        ? const Color(0xFFA79F8E)
+        ? const Color(0xFFA39B8B)
         : stage.color;
+
+    final bool depressed = _pressed;
 
     return Semantics(
       button: true,
@@ -251,114 +269,145 @@ class _StageTileState extends State<_StageTile> {
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _pressed ? 0.93 : 1.0,
-          duration: const Duration(milliseconds: 110),
-          curve: Curves.easeOut,
-          child: SizedBox(
-            width: StageMapGeometry.tileW,
-            height: StageMapGeometry.tileH,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
+        child: SizedBox(
+          width: StageMapGeometry.tileW,
+          height: StageMapGeometry.tileH,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AnimatedPadding(
+                duration: const Duration(milliseconds: 80),
+                curve: Curves.easeOut,
+                padding: EdgeInsets.only(top: depressed ? lipDepth : 0),
+                child: Container(
                   width: StageMapGeometry.tileW,
-                  height: StageMapGeometry.tileH,
+                  height: StageMapGeometry.tileH - (depressed ? lipDepth : 0),
                   decoration: BoxDecoration(
-                    color: face,
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: border, width: 2.5),
+                    color: lipColor,
+                    borderRadius: BorderRadius.circular(13),
                     boxShadow: [
                       BoxShadow(
                         color: widget.locked
-                            ? Colors.black.withAlpha(10)
-                            : stage.color.withAlpha(widget.current ? 90 : 45),
+                            ? Colors.black.withAlpha(12)
+                            : (widget.completed
+                                  ? LudiColors.gold
+                                  : stage.color)
+                              .withAlpha(widget.current ? 85 : 42),
                         blurRadius: widget.current ? 18 : 10,
-                        offset: const Offset(0, 5),
+                        offset: const Offset(0, 6),
                       ),
                     ],
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: Stack(
-                      children: [
-                        if (widget.locked)
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: _FaceDownPainter(
-                                color: const Color(0xFFD8D0BE),
+                  padding: EdgeInsets.only(bottom: depressed ? 0 : lipDepth),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: face,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: border, width: 2.2),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Stack(
+                        children: [
+                          if (widget.locked)
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: _FaceDownPainter(
+                                  color: const Color(0xFFDAD2C2),
+                                ),
                               ),
                             ),
-                          ),
-                        Center(
-                          child: widget.completed
-                              ? Image.asset(
-                                  'assets/images/crown.png',
-                                  width: 34,
-                                  height: 34,
-                                  fit: BoxFit.contain,
-                                )
-                              : Icon(
-                                  widget.locked
-                                      ? Icons.lock_rounded
-                                      : stage.icon,
-                                  size: widget.locked ? 24 : 30,
-                                  color: fg,
+                          if (widget.current)
+                            Positioned(
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              height: 22,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.white.withAlpha(42),
+                                      Colors.white.withAlpha(0),
+                                    ],
+                                  ),
                                 ),
-                        ),
-                        if (widget.current)
-                          Positioned(
-                            left: 12,
-                            right: 12,
-                            bottom: 9,
-                            child: _TileProgress(progress: stage.progress),
-                          ),
-                        if (widget.completed)
-                          Positioned(
-                            right: 5,
-                            bottom: 5,
-                            child: Icon(
-                              Icons.check_circle_rounded,
-                              size: 14,
-                              color: const Color(0xFFE0A526).withAlpha(230),
+                              ),
                             ),
+                          Center(
+                            child: widget.completed
+                                ? Image.asset(
+                                    'assets/images/crown.png',
+                                    width: 34,
+                                    height: 34,
+                                    fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.medium,
+                                  )
+                                : Icon(
+                                    widget.locked
+                                        ? Icons.lock_rounded
+                                        : stage.icon,
+                                    size: widget.locked ? 24 : 30,
+                                    color: fg,
+                                  ),
                           ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: -7,
-                  top: -7,
-                  child: Container(
-                    width: 23,
-                    height: 23,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: widget.completed
-                          ? const Color(0xFFE0A526)
-                          : widget.locked
-                          ? const Color(0xFFB5AD9B)
-                          : stage.color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFFFFFBF0),
-                        width: 2,
-                      ),
-                    ),
-                    child: Text(
-                      '${widget.number}',
-                      style: GoogleFonts.nunito(
-                        fontSize: 10,
-                        height: 1,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                          if (widget.current)
+                            Positioned(
+                              left: 11,
+                              right: 11,
+                              bottom: 8,
+                              child: _TileProgress(progress: stage.progress),
+                            ),
+                          if (widget.completed)
+                            Positioned(
+                              right: 5,
+                              bottom: 5,
+                              child: Icon(
+                                Icons.check_circle_rounded,
+                                size: 15,
+                                color: LudiColors.gold.withAlpha(235),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+              Positioned(
+                left: -7,
+                top: -7 + (depressed ? lipDepth : 0),
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: widget.completed
+                        ? LudiColors.gold
+                        : widget.locked
+                        ? const Color(0xFFB3AB9A)
+                        : stage.color,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: LudiColors.ivoryCanvas,
+                      width: 2.2,
+                    ),
+                    boxShadow: LudiShadows.soft,
+                  ),
+                  child: Text(
+                    '${widget.number}',
+                    style: ludiFont(
+                      fontSize: 10.5,
+                      height: 1,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -377,8 +426,8 @@ class _TileProgress extends StatelessWidget {
       borderRadius: BorderRadius.circular(3),
       child: LinearProgressIndicator(
         value: progress.clamp(0.0, 1.0),
-        minHeight: 4,
-        backgroundColor: Colors.white.withAlpha(70),
+        minHeight: 4.5,
+        backgroundColor: Colors.white.withAlpha(75),
         valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
       ),
     );
@@ -404,18 +453,19 @@ class _StageLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = locked
-        ? const Color(0xFFA79F8E)
-        : const Color(0xFF25322B);
+    final isZh = AppI18n.current == DisplayLang.zh;
+    final titleColor = locked ? const Color(0xFFA39B8B) : LudiColors.ink;
     final String status;
     if (completed) {
-      status = 'Cleared';
+      status = isZh ? '已通關' : 'Cleared';
     } else if (locked) {
       status = showUnlockHint && previousTitle != null
-          ? 'Clear $previousTitle first'
-          : 'Locked';
+          ? (isZh ? '先完成「$previousTitle」' : 'Clear $previousTitle first')
+          : (isZh ? '未解鎖' : 'Locked');
     } else {
-      status = '${stage.completedLessons} / ${stage.lessonCount} lessons';
+      status = isZh
+          ? '${stage.completedLessons} / ${stage.lessonCount} 課'
+          : '${stage.completedLessons} / ${stage.lessonCount} lessons';
     }
 
     return Column(
@@ -426,9 +476,9 @@ class _StageLabel extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.nunito(
+          style: ludiFont(
             fontSize: 14,
-            height: 1.15,
+            height: 1.18,
             fontWeight: FontWeight.w800,
             color: titleColor,
           ),
@@ -441,8 +491,8 @@ class _StageLabel extends StatelessWidget {
             if (completed) ...[
               const Icon(
                 Icons.workspace_premium_rounded,
-                size: 13,
-                color: Color(0xFFE0A526),
+                size: 13.5,
+                color: LudiColors.gold,
               ),
               const SizedBox(width: 3),
             ],
@@ -462,16 +512,16 @@ class _StageLabel extends StatelessWidget {
                 status,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.nunito(
+                style: ludiFont(
                   fontSize: 11,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: locked
-                      ? const Color(0xFFB3AB99)
+                      ? const Color(0xFFB0A897)
                       : completed
-                      ? const Color(0xFFB07E12)
+                      ? LudiColors.goldText
                       : current
                       ? stage.color
-                      : const Color(0xFF7C8578),
+                      : LudiColors.inkSecondary,
                 ),
               ),
             ),
@@ -482,7 +532,8 @@ class _StageLabel extends StatelessWidget {
   }
 }
 
-/// Trail ribbon behind the tiles: a wide pale band, then a solid or dashed line.
+/// Trail ribbon behind the tiles: a wide warm-stone ribbon, then a solid jade
+/// or dashed stone centre guide.
 class _TrailPainter extends CustomPainter {
   final List<LearningStage> stages;
   final List<Offset> centers;
@@ -514,15 +565,15 @@ class _TrailPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 20
           ..strokeCap = StrokeCap.round
-          ..color = const Color(0xFFEFE5CF),
+          ..color = const Color(0xFFEDE6D5),
       );
 
       final cleared = stages[i].progress >= 1.0;
       final paint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
+        ..strokeWidth = 3.2
         ..strokeCap = StrokeCap.round
-        ..color = cleared ? const Color(0xFF6FA36B) : const Color(0xFFC9C2AE);
+        ..color = cleared ? LudiColors.jade : const Color(0xFFC8C0AE);
 
       if (cleared) {
         canvas.drawPath(path, paint);
@@ -572,6 +623,6 @@ class _FaceDownPainter extends CustomPainter {
 
 /// Shared geometry so the canvas and the widgets agree on tile size.
 class StageMapGeometry {
-  static const double tileW = 68;
-  static const double tileH = 94;
+  static const double tileW = 70;
+  static const double tileH = 96;
 }

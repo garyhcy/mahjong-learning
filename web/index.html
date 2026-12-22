@@ -29,8 +29,48 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
+  <meta name="theme-color" content="#FAF8F2">
   <title>Ludi</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #FAF8F2;
+      overflow: hidden;
+    }
+    #ludi-loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background-color: #FAF8F2;
+      z-index: 9999;
+      transition: opacity 180ms ease-out;
+    }
+    #ludi-loader.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .ludi-spinner {
+      width: 36px;
+      height: 36px;
+      border: 3.5px solid rgba(46, 139, 87, 0.22);
+      border-top-color: #2E8B57;
+      border-radius: 50%;
+      animation: ludi-spin 0.8s linear infinite;
+    }
+    @keyframes ludi-spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
 
   <!-- Firebase SDK (compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -39,14 +79,17 @@
   <script src="firebase-config.js"></script>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="ludi-loader" aria-label="Loading Ludi">
+    <div class="ludi-spinner"></div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('ludi-loader');
+      if (!el) return;
+      el.classList.add('fade-out');
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -178,9 +178,11 @@ class QuizQuestion {
       acceptedAnswers: acceptedAnswers == null
           ? null
           : [
-              for (int j = 0; j < acceptedAnswers!.length; j++)
-                contentStringsZh['$prefix.answer_${j + 1}'] ??
-                    acceptedAnswers![j],
+              for (int j = 1;
+                  contentStringsZh.containsKey('$prefix.answer_$j');
+                  j++)
+                contentStringsZh['$prefix.answer_$j']!,
+              ...acceptedAnswers!,
             ],
       pairs: pairs == null
           ? null

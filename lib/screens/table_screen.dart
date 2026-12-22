@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../game/meld.dart';
 import '../game/table_controller.dart';
 import '../game/table_engine.dart';
 import '../services/app_i18n.dart';
 import '../services/audio_service.dart';
+import '../theme/ludi_theme.dart';
 import '../widgets/mahjong_tile.dart';
 
 String _t(String key, [Map<String, String>? params]) {
@@ -54,7 +54,7 @@ class _TableScreenState extends State<TableScreen> {
   Widget build(BuildContext context) {
     final engine = _controller.engine;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F1E5),
+      backgroundColor: LudiColors.ivoryCanvas,
       body: SafeArea(
         child: engine.phase == TablePhase.finished
             ? _ResultView(
@@ -122,7 +122,7 @@ class _Header extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         tight ? 6 : 12,
-        tight ? 2 : (compact ? 6 : 12),
+        tight ? 2 : (compact ? 6 : 10),
         tight ? 10 : 16,
         tight ? 2 : 4,
       ),
@@ -130,7 +130,11 @@ class _Header extends StatelessWidget {
         children: [
           IconButton(
             onPressed: onBack,
-            icon: Icon(Icons.close_rounded, size: tight ? 20 : 24),
+            icon: Icon(
+              Icons.close_rounded,
+              size: tight ? 20 : 23,
+              color: LudiColors.ink,
+            ),
             visualDensity: tight ? VisualDensity.compact : VisualDensity.standard,
             padding: tight ? const EdgeInsets.all(4) : const EdgeInsets.all(8),
             constraints: tight
@@ -144,18 +148,19 @@ class _Header extends StatelessWidget {
               children: [
                 Text(
                   AppI18n.t('table.title'),
-                  style: GoogleFonts.nunito(
-                    fontSize: tight ? 15 : (compact ? 18 : 22),
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF244A36),
+                  style: ludiFont(
+                    fontSize: tight ? 15 : (compact ? 18 : 21),
+                    fontWeight: FontWeight.w900,
+                    color: LudiColors.jadeDeep,
                   ),
                 ),
                 if (!compact)
                   Text(
                     AppI18n.t('table.subtitle'),
-                    style: GoogleFonts.nunito(
+                    style: ludiFont(
                       fontSize: 12,
-                      color: const Color(0xFF6E7E72),
+                      fontWeight: FontWeight.w600,
+                      color: LudiColors.inkSecondary,
                     ),
                   ),
               ],
@@ -164,12 +169,13 @@ class _Header extends StatelessWidget {
           Container(
             padding: EdgeInsets.symmetric(
               horizontal: tight ? 8 : 12,
-              vertical: tight ? 3 : 6,
+              vertical: tight ? 3 : 5,
             ),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFFFFF),
+              color: LudiColors.ivoryElevated,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE5DAC5)),
+              border: Border.all(color: LudiColors.warmBorder, width: 1.2),
+              boxShadow: LudiShadows.soft,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -177,15 +183,15 @@ class _Header extends StatelessWidget {
                 Icon(
                   Icons.grid_view_rounded,
                   size: tight ? 13 : 15,
-                  color: const Color(0xFF56A85C),
+                  color: LudiColors.jade,
                 ),
                 const SizedBox(width: 5),
                 Text(
                   '${AppI18n.t('table.wall')} $wall',
-                  style: GoogleFonts.nunito(
+                  style: ludiFont(
                     fontSize: tight ? 11 : 12,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF4A5A4F),
+                    fontWeight: FontWeight.w800,
+                    color: LudiColors.jadeDeep,
                   ),
                 ),
               ],
@@ -249,58 +255,100 @@ class _OpponentPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = active ? const Color(0xFF56A85C) : const Color(0xFF9E8F7A);
+    final accent = active ? LudiColors.jade : LudiColors.inkSecondary;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       padding: EdgeInsets.symmetric(
         horizontal: tight ? 5 : (compact ? 8 : 12),
-        vertical: tight ? 3 : (compact ? 6 : 9),
+        vertical: tight ? 3 : (compact ? 6 : 8),
       ),
       decoration: BoxDecoration(
-        color: active ? const Color(0xFFF0F8EF) : const Color(0xFFFBF8F1),
-        borderRadius: BorderRadius.circular(12),
+        color: active ? LudiColors.jadeTint : LudiColors.ivoryElevated,
+        borderRadius: BorderRadius.circular(13),
         border: Border.all(
-          color: active ? accent : const Color(0xFFE8DFCE),
-          width: active ? 1.8 : 1,
+          color: active ? LudiColors.jade : LudiColors.warmBorder,
+          width: active ? 1.8 : 1.1,
         ),
+        boxShadow: active ? LudiShadows.soft : null,
       ),
       child: Row(
         children: [
-          Icon(
-            active ? Icons.psychology_alt_rounded : Icons.smart_toy_outlined,
-            size: tight ? 13 : (compact ? 16 : 20),
-            color: accent,
+          Container(
+            width: tight ? 18 : (compact ? 22 : 28),
+            height: tight ? 18 : (compact ? 22 : 28),
+            decoration: BoxDecoration(
+              color: active
+                  ? LudiColors.jade.withAlpha(28)
+                  : LudiColors.ivorySurface,
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Icon(
+              active ? Icons.psychology_alt_rounded : Icons.smart_toy_outlined,
+              size: tight ? 12 : (compact ? 14 : 17),
+              color: accent,
+            ),
           ),
           SizedBox(width: tight ? 4 : 6),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  player.seatWind.toUpperCase(),
-                  style: GoogleFonts.nunito(
-                    fontSize: tight ? 9 : (compact ? 10 : 12),
-                    fontWeight: FontWeight.w800,
-                    color: accent,
-                    letterSpacing: 0.5,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        player.seatWind.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ludiFont(
+                          fontSize: tight ? 9 : (compact ? 10 : 12),
+                          fontWeight: FontWeight.w900,
+                          color: active ? LudiColors.jadeDeep : accent,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                    if (active) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        width: 5,
+                        height: 5,
+                        decoration: const BoxDecoration(
+                          color: LudiColors.jadeBright,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 Text(
                   '${player.hand.length} tiles · ${player.melds.length} ${player.melds.length == 1 ? 'meld' : 'melds'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.nunito(
+                  style: ludiFont(
                     fontSize: tight ? 8.5 : (compact ? 9 : 11),
-                    color: const Color(0xFF7E8B80),
+                    fontWeight: FontWeight.w600,
+                    color: LudiColors.inkMuted,
                   ),
                 ),
               ],
             ),
           ),
           if (player.flowers.isNotEmpty)
-            Text(
-              '🌸${player.flowers.length}',
-              style: TextStyle(fontSize: tight ? 8.5 : (compact ? 9 : 11)),
+            Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: tight ? 3 : 5,
+                vertical: 1,
+              ),
+              decoration: BoxDecoration(
+                color: LudiColors.goldTint,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: LudiColors.goldBorder),
+              ),
+              child: Text(
+                '🌸${player.flowers.length}',
+                style: TextStyle(fontSize: tight ? 8 : (compact ? 9 : 10.5)),
+              ),
             ),
         ],
       ),
@@ -323,6 +371,8 @@ class _TableBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // CRITICAL INVARIANT: Keep exact BoxDecoration(color: Color(0xFF2E6B50)) on
+    // this Container so p1_fixes_test.dart board height verification matches it.
     return Container(
       margin: EdgeInsets.fromLTRB(
         compact ? 8 : 28,
@@ -333,69 +383,92 @@ class _TableBoard extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF2E6B50),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF24553F), width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(20),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        border: Border.all(color: LudiColors.tableRim, width: 2.5),
+        boxShadow: LudiShadows.elevated,
       ),
-      child: LayoutBuilder(
-        builder: (context, c) {
-          return Stack(
-            children: [
-              // Counter-clockwise seats: East (0, bottom), South (1, right),
-              // West (2, top/across), North (3, left).
-              Positioned(
-                top: tight ? 4 : 8,
-                left: 0,
-                right: 0,
-                child: _RiverRow(
-                  player: engine.players[2],
-                  engine: engine,
-                  align: WrapAlignment.center,
-                  compact: compact,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(17.5),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment.center,
+              radius: 0.92,
+              colors: [
+                Colors.white.withAlpha(20),
+                Colors.transparent,
+                Colors.black.withAlpha(34),
+              ],
+              stops: const [0.0, 0.58, 1.0],
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: LudiColors.goldBright.withAlpha(42),
+                  width: 1,
                 ),
               ),
-              Positioned(
-                top: c.maxHeight * 0.28,
-                left: 6,
-                child: _RiverColumn(
-                  player: engine.players[3],
-                  compact: compact,
-                ),
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  return Stack(
+                    children: [
+                      // Counter-clockwise seats: East (0, bottom), South (1, right),
+                      // West (2, top/across), North (3, left).
+                      Positioned(
+                        top: tight ? 4 : 8,
+                        left: 0,
+                        right: 0,
+                        child: _RiverRow(
+                          player: engine.players[2],
+                          engine: engine,
+                          align: WrapAlignment.center,
+                          compact: compact,
+                        ),
+                      ),
+                      Positioned(
+                        top: c.maxHeight * 0.28,
+                        left: 6,
+                        child: _RiverColumn(
+                          player: engine.players[3],
+                          compact: compact,
+                        ),
+                      ),
+                      Positioned(
+                        top: c.maxHeight * 0.28,
+                        right: 6,
+                        child: _RiverColumn(
+                          player: engine.players[1],
+                          compact: compact,
+                        ),
+                      ),
+                      Positioned(
+                        bottom: tight ? 4 : 8,
+                        left: 0,
+                        right: 0,
+                        child: _RiverRow(
+                          player: engine.players[0],
+                          engine: engine,
+                          align: WrapAlignment.center,
+                          compact: compact,
+                        ),
+                      ),
+                      Center(
+                        child: _CenterTable(
+                          engine: engine,
+                          compact: compact,
+                          hasHumanClaim: hasHumanClaim,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
-              Positioned(
-                top: c.maxHeight * 0.28,
-                right: 6,
-                child: _RiverColumn(
-                  player: engine.players[1],
-                  compact: compact,
-                ),
-              ),
-              Positioned(
-                bottom: tight ? 4 : 8,
-                left: 0,
-                right: 0,
-                child: _RiverRow(
-                  player: engine.players[0],
-                  engine: engine,
-                  align: WrapAlignment.center,
-                  compact: compact,
-                ),
-              ),
-              Center(
-                child: _CenterTable(
-                  engine: engine,
-                  compact: compact,
-                  hasHumanClaim: hasHumanClaim,
-                ),
-              ),
-            ],
-          );
-        },
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -424,11 +497,11 @@ class _RiverRow extends StatelessWidget {
       children: [
         Text(
           player.seatWind.toUpperCase(),
-          style: GoogleFonts.nunito(
+          style: ludiFont(
             fontSize: compact ? 8 : 9,
             fontWeight: FontWeight.w800,
-            color: Colors.white.withAlpha(150),
-            letterSpacing: 1,
+            color: Colors.white.withAlpha(175),
+            letterSpacing: 1.1,
           ),
         ),
         SizedBox(
@@ -464,10 +537,10 @@ class _RiverColumn extends StatelessWidget {
       children: [
         Text(
           player.seatWind[0].toUpperCase(),
-          style: GoogleFonts.nunito(
+          style: ludiFont(
             fontSize: 9,
             fontWeight: FontWeight.w800,
-            color: Colors.white.withAlpha(150),
+            color: Colors.white.withAlpha(175),
           ),
         ),
         for (var i = 0; i < shown.length; i += 2)
@@ -504,22 +577,55 @@ class _CenterTable extends StatelessWidget {
         : isHuman
         ? AppI18n.t('table.yourTurn')
         : _t('table.thinking', {'seat': engine.current.seatWind});
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          status,
-          style: GoogleFonts.nunito(
-            fontSize: compact ? 10 : 12,
-            fontWeight: FontWeight.w700,
-            color: Colors.white.withAlpha(210),
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 9 : 12,
+            vertical: compact ? 2.5 : 4,
+          ),
+          decoration: BoxDecoration(
+            color: hasHumanClaim
+                ? LudiColors.gold.withAlpha(220)
+                : Colors.black.withAlpha(58),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: hasHumanClaim
+                  ? LudiColors.goldBright
+                  : Colors.white.withAlpha(35),
+              width: 1,
+            ),
+          ),
+          child: Text(
+            status,
+            style: ludiFont(
+              fontSize: compact ? 9.5 : 11.5,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 5),
         if (engine.lastDiscard != null)
-          MahjongTile(tileId: engine.lastDiscard!, size: compact ? 34 : 44)
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: Colors.black.withAlpha(32),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: MahjongTile(
+              tileId: engine.lastDiscard!,
+              size: compact ? 33 : 44,
+            ),
+          )
         else
-          const Icon(Icons.casino_outlined, size: 40, color: Colors.white38),
+          Icon(
+            Icons.casino_outlined,
+            size: compact ? 34 : 40,
+            color: Colors.white.withAlpha(85),
+          ),
       ],
     );
   }
@@ -543,91 +649,144 @@ class _HandArea extends StatelessWidget {
     final btnDensity = tight ? VisualDensity.compact : VisualDensity.standard;
     final btnPad = tight
         ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
-        : null;
+        : const EdgeInsets.symmetric(horizontal: 16, vertical: 10);
+
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFFBF8F1),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-        border: Border(top: BorderSide(color: Color(0xFFE8DFCE))),
+      decoration: BoxDecoration(
+        color: LudiColors.ivoryElevated,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        border: const Border(
+          top: BorderSide(color: LudiColors.warmBorder, width: 1.25),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1F2B24).withAlpha(14),
+            blurRadius: 12,
+            offset: const Offset(0, -3),
+          ),
+        ],
       ),
       padding: EdgeInsets.fromLTRB(
-        tight ? 6 : (compact ? 8 : 20),
-        tight ? 4 : 6,
-        tight ? 6 : (compact ? 8 : 20),
-        tight ? 4 : 8,
+        tight ? 6 : (compact ? 10 : 20),
+        tight ? 4 : 7,
+        tight ? 6 : (compact ? 10 : 20),
+        tight ? 4 : 9,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              Text(
-                '${AppI18n.t('table.hand')} · ${player.seatWind.toUpperCase()}',
-                style: GoogleFonts.nunito(
-                  fontSize: tight ? 10 : (compact ? 11 : 13),
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF2E4A3A),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: tight ? 7 : 9,
+                  vertical: tight ? 1.5 : 2.5,
+                ),
+                decoration: BoxDecoration(
+                  color: LudiColors.jadeTint,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: LudiColors.jadeBorder),
+                ),
+                child: Text(
+                  '${AppI18n.t('table.hand')} · ${player.seatWind.toUpperCase()}',
+                  style: ludiFont(
+                    fontSize: tight ? 9.5 : (compact ? 11 : 12.5),
+                    fontWeight: FontWeight.w800,
+                    color: LudiColors.jadeDeep,
+                  ),
                 ),
               ),
               const Spacer(),
               if (player.flowers.isNotEmpty)
-                Text(
-                  '${AppI18n.t('table.flowers')}: ${player.flowers.length}',
-                  style: GoogleFonts.nunito(
-                    fontSize: tight ? 10 : 11,
-                    color: const Color(0xFF7E8B80),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: LudiColors.goldTint,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: LudiColors.goldBorder),
+                  ),
+                  child: Text(
+                    '${AppI18n.t('table.flowers')}: ${player.flowers.length}',
+                    style: ludiFont(
+                      fontSize: tight ? 9.5 : 11,
+                      fontWeight: FontWeight.w800,
+                      color: LudiColors.goldText,
+                    ),
                   ),
                 ),
             ],
           ),
           if (player.melds.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 2),
+              padding: const EdgeInsets.only(top: 3, bottom: 2),
               child: Wrap(
                 alignment: WrapAlignment.center,
                 spacing: tight ? 6 : 10,
                 runSpacing: 2,
                 children: [
                   for (final meld in player.melds)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          meld.kind == MeldKind.kong && meld.concealed
-                              ? AppI18n.t('table.concealedKong').toUpperCase()
-                              : switch (meld.kind) {
-                                  MeldKind.chow => 'CHOW',
-                                  MeldKind.pong => 'PONG',
-                                  MeldKind.kong => 'KONG',
-                                },
-                          style: GoogleFonts.nunito(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            color: meld.concealed
-                                ? const Color(0xFF2E6B50)
-                                : const Color(0xFF7E8B80),
-                          ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: meld.concealed
+                            ? LudiColors.jadeTint
+                            : LudiColors.ivoryCanvas,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: meld.concealed
+                              ? LudiColors.jadeBorder
+                              : LudiColors.warmBorder,
                         ),
-                        const SizedBox(width: 3),
-                        for (final tile in meld.tiles)
-                          MahjongTile(
-                            tileId: tile,
-                            size: tight ? 18 : (compact ? 20 : 25),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            meld.kind == MeldKind.kong && meld.concealed
+                                ? AppI18n.t('table.concealedKong').toUpperCase()
+                                : switch (meld.kind) {
+                                    MeldKind.chow => 'CHOW',
+                                    MeldKind.pong => 'PONG',
+                                    MeldKind.kong => 'KONG',
+                                  },
+                            style: ludiFont(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w900,
+                              color: meld.concealed
+                                  ? LudiColors.jadeDeep
+                                  : LudiColors.inkSecondary,
+                            ),
                           ),
-                      ],
+                          const SizedBox(width: 3),
+                          for (final tile in meld.tiles)
+                            MahjongTile(
+                              tileId: tile,
+                              size: tight ? 17 : (compact ? 20 : 25),
+                            ),
+                        ],
+                      ),
                     ),
                 ],
               ),
             ),
           if (engine.activeBao != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: 3),
+              padding: const EdgeInsets.only(top: 3, bottom: 3),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 2.5,
+                ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3CD),
+                  color: LudiColors.goldTint,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE8B93E)),
+                  border: Border.all(color: LudiColors.gold),
                 ),
                 child: Text(
                   _t('table.baoActive', {
@@ -638,15 +797,15 @@ class _HandArea extends StatelessWidget {
                         .toUpperCase(),
                     'reason': _baoReasonLabel(engine.activeBao!.reason),
                   }),
-                  style: GoogleFonts.nunito(
-                    fontSize: tight ? 9.5 : 10,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF6B4E16),
+                  style: ludiFont(
+                    fontSize: tight ? 9.5 : 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: LudiColors.goldText,
                   ),
                 ),
               ),
             ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 940),
             child: Wrap(
@@ -675,7 +834,7 @@ class _HandArea extends StatelessWidget {
               controller.hasHumanSelfKong ||
               controller.canDiscard)
             Padding(
-              padding: EdgeInsets.only(top: tight ? 3 : 4),
+              padding: EdgeInsets.only(top: tight ? 3 : 6),
               child: Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,
@@ -688,12 +847,22 @@ class _HandArea extends StatelessWidget {
                         controller.declareSelfDraw();
                       },
                       icon: const Icon(Icons.emoji_events_rounded, size: 16),
-                      label: Text(AppI18n.t('table.declareWin')),
+                      label: Text(
+                        AppI18n.t('table.declareWin'),
+                        style: ludiFont(
+                          fontSize: tight ? 12 : 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFD49B22),
+                        backgroundColor: LudiColors.gold,
                         foregroundColor: Colors.white,
                         visualDensity: btnDensity,
                         padding: btnPad,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   for (final kong in controller.humanSelfKongs)
@@ -705,12 +874,20 @@ class _HandArea extends StatelessWidget {
                       icon: const Icon(Icons.layers_rounded, size: 15),
                       label: Text(
                         '${kong.kind == SelfKongKind.concealed ? AppI18n.t('table.concealedKong') : AppI18n.t('table.addedKong')} ${kong.tile.toUpperCase()}',
+                        style: ludiFont(
+                          fontSize: tight ? 11.5 : 13,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF2E6B50),
+                        backgroundColor: LudiColors.jadeDeep,
                         foregroundColor: Colors.white,
                         visualDensity: btnDensity,
                         padding: btnPad,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   if (controller.canDiscard)
@@ -722,14 +899,23 @@ class _HandArea extends StatelessWidget {
                               controller.discardSelected();
                             },
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF56A85C),
+                        backgroundColor: LudiColors.jadeBright,
+                        disabledBackgroundColor: LudiColors.ivorySurface,
+                        disabledForegroundColor: LudiColors.inkMuted,
                         visualDensity: btnDensity,
                         padding: btnPad,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       child: Text(
                         controller.selectedTile == null
                             ? AppI18n.t('table.discard')
                             : '${AppI18n.t('table.discard')} ${controller.selectedTile}',
+                        style: ludiFont(
+                          fontSize: tight ? 12 : 13.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                 ],
@@ -742,9 +928,10 @@ class _HandArea extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 _t('table.thinking', {'seat': engine.current.seatWind}),
-                style: GoogleFonts.nunito(
+                style: ludiFont(
                   fontSize: 11,
-                  color: const Color(0xFF7E8B80),
+                  fontWeight: FontWeight.w700,
+                  color: LudiColors.inkMuted,
                 ),
               ),
             ),
@@ -755,10 +942,10 @@ class _HandArea extends StatelessWidget {
 }
 
 String _baoReasonLabel(BaoReason reason) => switch (reason) {
-      BaoReason.twelveTiles => AppI18n.t('table.baoTwelveTiles'),
-      BaoReason.bigThreeDragons => AppI18n.t('table.baoBigThreeDragons'),
-      BaoReason.robbingKong => AppI18n.t('table.baoRobbingKong'),
-    };
+  BaoReason.twelveTiles => AppI18n.t('table.baoTwelveTiles'),
+  BaoReason.bigThreeDragons => AppI18n.t('table.baoBigThreeDragons'),
+  BaoReason.robbingKong => AppI18n.t('table.baoRobbingKong'),
+};
 
 class _ClaimBar extends StatelessWidget {
   const _ClaimBar({required this.controller});
@@ -769,17 +956,22 @@ class _ClaimBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: const Color(0xFFFFF6DF),
+      decoration: const BoxDecoration(
+        color: LudiColors.goldTint,
+        border: Border(
+          top: BorderSide(color: LudiColors.goldBorder, width: 1.25),
+        ),
+      ),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             AppI18n.t('table.claim'),
-            style: GoogleFonts.nunito(
+            style: ludiFont(
               fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF6B4E16),
+              fontWeight: FontWeight.w900,
+              color: LudiColors.goldText,
             ),
           ),
           const SizedBox(height: 6),
@@ -797,19 +989,48 @@ class _ClaimBar extends StatelessWidget {
                       },
                       style: FilledButton.styleFrom(
                         backgroundColor: option.isWin
-                            ? const Color(0xFFD49B22)
-                            : const Color(0xFF56A85C),
+                            ? LudiColors.gold
+                            : LudiColors.jade,
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 8,
                         ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      child: Text(_claimLabel(option)),
+                      child: Text(
+                        _claimLabel(option),
+                        style: ludiFont(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                   ),
                 OutlinedButton(
                   onPressed: controller.passClaim,
-                  child: Text(AppI18n.t('table.pass')),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: LudiColors.ivoryElevated,
+                    foregroundColor: LudiColors.inkSecondary,
+                    side: const BorderSide(
+                      color: LudiColors.warmBorderStrong,
+                      width: 1.4,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Text(
+                    AppI18n.t('table.pass'),
+                    style: ludiFont(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: LudiColors.inkSecondary,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -882,121 +1103,181 @@ class _ResultView extends StatelessWidget {
         ? null
         : engine.players[engine.winnerIndex!];
     final score = engine.winScore;
+
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                draw
-                    ? Icons.waves_rounded
-                    : won
-                    ? Icons.emoji_events_rounded
-                    : Icons.sentiment_dissatisfied_rounded,
-                size: 52,
-                color: won ? const Color(0xFFD49B22) : const Color(0xFF6D8E76),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                draw
-                    ? AppI18n.t('table.draw')
-                    : won
-                    ? AppI18n.t('table.youWin')
-                    : _t('table.aiWins', {
-                        'seat': winner?.seatWind.toUpperCase() ?? '',
-                      }),
-                style: GoogleFonts.nunito(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900,
-                  color: const Color(0xFF244A36),
-                ),
-                textAlign: TextAlign.center,
-              ),
-              if (draw)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    AppI18n.t('table.drawDesc'),
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(color: const Color(0xFF6E7E72)),
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: LudiCard(
+            bottomLip: true,
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+            borderRadius: 22,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: won
+                        ? LudiColors.goldTint
+                        : draw
+                        ? LudiColors.ivorySurface
+                        : LudiColors.jadeTint,
+                    border: Border.all(
+                      color: won
+                          ? LudiColors.goldBorder
+                          : draw
+                          ? LudiColors.warmBorderStrong
+                          : LudiColors.jadeBorder,
+                      width: 2.2,
+                    ),
+                  ),
+                  child: Icon(
+                    draw
+                        ? Icons.waves_rounded
+                        : won
+                        ? Icons.emoji_events_rounded
+                        : Icons.sentiment_dissatisfied_rounded,
+                    size: 40,
+                    color: won ? LudiColors.gold : LudiColors.jadeDeep,
                   ),
                 ),
-              if (!draw && score != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 14),
                 Text(
-                  _t('table.faan', {'n': '${score.faan}'}),
-                  style: GoogleFonts.nunito(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF56A85C),
+                  draw
+                      ? AppI18n.t('table.draw')
+                      : won
+                      ? AppI18n.t('table.youWin')
+                      : _t('table.aiWins', {
+                          'seat': winner?.seatWind.toUpperCase() ?? '',
+                        }),
+                  style: ludiFont(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w900,
+                    color: LudiColors.jadeDeep,
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _settlementSummary(),
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.nunito(
-                    fontSize: 13,
-                    color: const Color(0xFF526357),
+                ),
+                if (draw)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      AppI18n.t('table.drawDesc'),
+                      textAlign: TextAlign.center,
+                      style: LudiText.subtitle(color: LudiColors.inkSecondary),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    for (final pattern in score.patterns)
-                      Chip(
-                        label: Text(
-                          '${AppI18n.current == DisplayLang.zh ? pattern.zh : pattern.en} '
-                          '+${pattern.faan}',
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                  ],
-                ),
-                if (engine.winningTile != null) ...[
+                if (!draw && score != null) ...[
+                  const SizedBox(height: 10),
+                  LudiBadge(
+                    label: _t('table.faan', {'n': '${score.faan}'}),
+                    icon: Icons.stars_rounded,
+                    backgroundColor: LudiColors.jadeTint,
+                    foregroundColor: LudiColors.jadeDeep,
+                    borderColor: LudiColors.jadeBorder,
+                    fontSize: 15,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _settlementSummary(),
+                    textAlign: TextAlign.center,
+                    style: ludiFont(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: LudiColors.inkSecondary,
+                    ),
+                  ),
                   const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.center,
                     children: [
-                      Text(
-                        engine.selfDraw
-                            ? AppI18n.t('table.win')
-                            : engine.isRobbingKongWin
-                            ? AppI18n.t('table.robKong')
-                            : AppI18n.t('table.lastDiscard'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 12,
-                          color: const Color(0xFF6E7E72),
+                      for (final pattern in score.patterns)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: LudiColors.ivoryCanvas,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: LudiColors.warmBorder),
+                          ),
+                          child: Text(
+                            '${AppI18n.current == DisplayLang.zh ? pattern.zh : pattern.en} '
+                            '+${pattern.faan}',
+                            style: ludiFont(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: LudiColors.ink,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      MahjongTile(tileId: engine.winningTile!, size: 38),
                     ],
                   ),
+                  if (engine.winningTile != null) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: LudiColors.ivoryCanvas,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: LudiColors.warmBorder),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            engine.selfDraw
+                                ? AppI18n.t('table.win')
+                                : engine.isRobbingKongWin
+                                ? AppI18n.t('table.robKong')
+                                : AppI18n.t('table.lastDiscard'),
+                            style: ludiFont(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: LudiColors.inkSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          MahjongTile(tileId: engine.winningTile!, size: 38),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-              const SizedBox(height: 22),
-              FilledButton(
-                onPressed: onPlayAgain,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  backgroundColor: const Color(0xFF56A85C),
+                const SizedBox(height: 24),
+                Ludi3DButton(
+                  label: AppI18n.t('table.playAgain'),
+                  icon: Icons.replay_rounded,
+                  onPressed: onPlayAgain,
                 ),
-                child: Text(AppI18n.t('table.playAgain')),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: onBack,
-                child: Text(AppI18n.t('table.back')),
-              ),
-            ],
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: onBack,
+                  child: Text(
+                    AppI18n.t('table.back'),
+                    style: ludiFont(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: LudiColors.inkSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

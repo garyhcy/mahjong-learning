@@ -2,13 +2,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, kDebugMode, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../main.dart' show firebaseAvailable;
 import '../services/analytics_service.dart';
 import '../services/app_i18n.dart';
 import '../services/firebase_service.dart';
 import '../services/otp_service.dart';
+import '../theme/ludi_theme.dart';
 import '../widgets/mascot_widget.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -24,6 +24,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _isLogin = true;
   bool _isLoading = false;
+  bool _obscurePassword = true;
   String? _errorMessage;
 
   // OTP flow state
@@ -101,11 +102,15 @@ class _AuthScreenState extends State<AuthScreen> {
       await action();
       AnalyticsService.instance.log('login', {'method': 'social'});
     } on FirebaseAuthException catch (e) {
-      setState(() => _errorMessage = _mapAuthError(e.code));
+      if (mounted) {
+        setState(() => _errorMessage = _mapAuthError(e.code));
+      }
     } catch (_) {
-      setState(() {
-        _errorMessage = AppI18n.t('auth.socialFailed');
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = AppI18n.t('auth.socialFailed');
+        });
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -150,7 +155,7 @@ class _AuthScreenState extends State<AuthScreen> {
         AnalyticsService.instance.log('sign_up', {'method': 'email'});
         // Firebase mode: user is already created; auth state will switch.
         await OtpService.clear();
-      } else {
+      } else if (mounted) {
         setState(() {
           switch (result) {
             case OtpResult.expired:
@@ -233,11 +238,11 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Widget _buildAuthBody(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF8F0),
+      backgroundColor: LudiColors.ivoryCanvas,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
@@ -247,52 +252,59 @@ class _AuthScreenState extends State<AuthScreen> {
                   children: [
                     const MascotWidget(
                       expression: MascotExpression.happy,
-                      size: 120.0,
+                      size: 112.0,
+                      framed: true,
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     Text(
                       AppI18n.t('auth.appName'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF4CAF50),
+                      style: ludiFont(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w900,
+                        color: LudiColors.jadeDeep,
+                        letterSpacing: -0.4,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       AppI18n.t('auth.tagline'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 14,
-                        color: const Color(0xFF9E9E9E),
-                        fontWeight: FontWeight.w500,
+                      style: LudiText.subtitle(color: LudiColors.inkSecondary),
+                    ),
+                    const SizedBox(height: 24),
+                    LudiCard(
+                      bottomLip: true,
+                      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildEmailField(),
+                          const SizedBox(height: 14),
+                          _buildPasswordField(),
+                          const SizedBox(height: 14),
+                          if (_errorMessage != null) ...[
+                            _buildErrorBox(),
+                            const SizedBox(height: 14),
+                          ],
+                          _buildSubmitButton(),
+                          if (firebaseAvailable) ...[
+                            const SizedBox(height: 18),
+                            _buildDivider(),
+                            const SizedBox(height: 16),
+                            _buildGoogleButton(),
+                            if (!kIsWeb &&
+                                (defaultTargetPlatform == TargetPlatform.iOS ||
+                                    defaultTargetPlatform ==
+                                        TargetPlatform.macOS)) ...[
+                              const SizedBox(height: 12),
+                              _buildAppleButton(),
+                            ],
+                          ],
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 40),
-                    _buildEmailField(),
-                    const SizedBox(height: 16),
-                    _buildPasswordField(),
-                    const SizedBox(height: 12),
-                    if (_errorMessage != null) ...[
-                      _buildErrorBox(),
-                      const SizedBox(height: 12),
-                    ],
-                    _buildSubmitButton(),
-                    const SizedBox(height: 20),
-                    if (firebaseAvailable) ...[
-                      _buildDivider(),
-                      const SizedBox(height: 16),
-                      _buildGoogleButton(),
-                      if (!kIsWeb &&
-                          (defaultTargetPlatform == TargetPlatform.iOS ||
-                              defaultTargetPlatform ==
-                                  TargetPlatform.macOS)) ...[
-                        const SizedBox(height: 12),
-                        _buildAppleButton(),
-                      ],
-                    ],
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
                     _buildToggleRow(),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     _buildLegalLinks(),
                   ],
                 ),
@@ -322,10 +334,15 @@ class _AuthScreenState extends State<AuthScreen> {
       controller: _emailController,
       keyboardType: TextInputType.emailAddress,
       textInputAction: TextInputAction.next,
+      style: ludiFont(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+        color: LudiColors.ink,
+      ),
       decoration: _inputDecoration(
         AppI18n.t('auth.email'),
         AppI18n.t('auth.emailHint'),
-        const Icon(Icons.email_outlined, size: 20),
+        const Icon(Icons.email_outlined, size: 20, color: LudiColors.inkMuted),
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -342,13 +359,28 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget _buildPasswordField() {
     return TextFormField(
       controller: _passwordController,
-      obscureText: true,
+      obscureText: _obscurePassword,
       textInputAction: TextInputAction.done,
       onFieldSubmitted: (_) => _submit(),
+      style: ludiFont(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+        color: LudiColors.ink,
+      ),
       decoration: _inputDecoration(
         AppI18n.t('auth.password'),
         null,
-        const Icon(Icons.lock_outlined, size: 20),
+        const Icon(Icons.lock_outlined, size: 20, color: LudiColors.inkMuted),
+        suffixIcon: IconButton(
+          onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+          icon: Icon(
+            _obscurePassword
+                ? Icons.visibility_outlined
+                : Icons.visibility_off_outlined,
+            size: 20,
+            color: LudiColors.inkMuted,
+          ),
+        ),
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -365,53 +397,71 @@ class _AuthScreenState extends State<AuthScreen> {
   InputDecoration _inputDecoration(
     String label,
     String? hint,
-    Icon prefixIcon,
-  ) {
+    Icon prefixIcon, {
+    Widget? suffixIcon,
+  }) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
       prefixIcon: prefixIcon,
+      suffixIcon: suffixIcon,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: LudiColors.ivoryCanvas,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+        borderSide: const BorderSide(color: LudiColors.warmBorder, width: 1.5),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+        borderSide: const BorderSide(color: LudiColors.warmBorder, width: 1.5),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF4CAF50), width: 2),
+        borderSide: const BorderSide(color: LudiColors.jade, width: 2),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFEF5350)),
+        borderSide: const BorderSide(color: LudiColors.coral, width: 1.5),
       ),
-      labelStyle: GoogleFonts.nunito(color: const Color(0xFF9E9E9E)),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: LudiColors.coral, width: 2),
+      ),
+      labelStyle: ludiFont(
+        color: LudiColors.inkMuted,
+        fontWeight: FontWeight.w600,
+      ),
+      hintStyle: ludiFont(
+        color: LudiColors.inkMuted,
+        fontWeight: FontWeight.w500,
+      ),
     );
   }
 
   Widget _buildErrorBox() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFEBEE),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFEF5350).withAlpha(76)),
+        color: LudiColors.coralTint,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: LudiColors.coralBorder),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: Color(0xFFEF5350), size: 18),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: LudiColors.coral,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _errorMessage!,
-              style: GoogleFonts.nunito(
+              style: ludiFont(
                 fontSize: 13,
-                color: const Color(0xFFC62828),
-                fontWeight: FontWeight.w500,
+                color: LudiColors.coralText,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -421,111 +471,89 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _buildSubmitButton() {
-    return SizedBox(
-      width: double.infinity,
+    return Ludi3DButton(
+      label: AppI18n.t(_isLogin ? 'auth.signIn' : 'auth.createAccount'),
+      isLoading: _isLoading,
+      onPressed: _isLoading ? null : _submit,
       height: 52,
-      child: ElevatedButton(
-        onPressed: _isLoading ? null : _submit,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF4CAF50),
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: const Color(0xFF4CAF50).withAlpha(150),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          elevation: 0,
-        ),
-        child: _isLoading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              )
-            : Text(
-                AppI18n.t(_isLogin ? 'auth.signIn' : 'auth.createAccount'),
-                style: GoogleFonts.nunito(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-      ),
     );
   }
 
   Widget _buildDivider() {
     return Row(
       children: [
-        const Expanded(child: Divider(color: Color(0xFFE0E0E0))),
+        const Expanded(child: Divider(color: LudiColors.warmBorder)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             AppI18n.t('auth.or'),
-            style: GoogleFonts.nunito(
-              fontSize: 13,
-              color: const Color(0xFF9E9E9E),
+            style: ludiFont(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: LudiColors.inkMuted,
             ),
           ),
         ),
-        const Expanded(child: Divider(color: Color(0xFFE0E0E0))),
+        const Expanded(child: Divider(color: LudiColors.warmBorder)),
       ],
     );
   }
 
   Widget _buildGoogleButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: OutlinedButton.icon(
-        onPressed: _isLoading ? null : _signInWithGoogle,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: Color(0xFFE0E0E0)),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+    return Ludi3DButton.outlined(
+      onPressed: _isLoading ? null : _signInWithGoogle,
+      height: 50,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.g_mobiledata,
+            size: 28,
+            color: Color(0xFF4285F4),
           ),
-        ),
-        icon: const Icon(
-          Icons.g_mobiledata,
-          size: 28,
-          color: Color(0xFF4285F4),
-        ),
-        label: Text(
-          AppI18n.t('auth.continueWithGoogle'),
-          style: GoogleFonts.nunito(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: const Color(0xFF2D2D2D),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              AppI18n.t('auth.continueWithGoogle'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ludiFont(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: LudiColors.ink,
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
   Widget _buildAppleButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: OutlinedButton.icon(
-        onPressed: _isLoading ? null : _signInWithApple,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.black,
-          side: const BorderSide(color: Colors.black),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+    return Ludi3DButton(
+      onPressed: _isLoading ? null : _signInWithApple,
+      height: 50,
+      backgroundColor: const Color(0xFF1F2220),
+      lipColor: Colors.black,
+      foregroundColor: Colors.white,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.apple, size: 22, color: Colors.white),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              AppI18n.t('auth.continueWithApple'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ludiFont(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
           ),
-        ),
-        icon: const Icon(Icons.apple, size: 24, color: Colors.white),
-        label: Text(
-          AppI18n.t('auth.continueWithApple'),
-          style: GoogleFonts.nunito(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -536,9 +564,10 @@ class _AuthScreenState extends State<AuthScreen> {
       children: [
         Text(
           AppI18n.t(_isLogin ? 'auth.noAccount' : 'auth.haveAccount'),
-          style: GoogleFonts.nunito(
-            fontSize: 13,
-            color: const Color(0xFF757575),
+          style: ludiFont(
+            fontSize: 13.5,
+            color: LudiColors.inkSecondary,
+            fontWeight: FontWeight.w600,
           ),
         ),
         TextButton(
@@ -550,10 +579,10 @@ class _AuthScreenState extends State<AuthScreen> {
           },
           child: Text(
             AppI18n.t(_isLogin ? 'auth.signUp' : 'auth.signIn'),
-            style: GoogleFonts.nunito(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF4CAF50),
+            style: ludiFont(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: LudiColors.jade,
             ),
           ),
         ),
@@ -571,16 +600,16 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _buildLegalLinks() {
-    final linkStyle = GoogleFonts.nunito(
+    final linkStyle = ludiFont(
       fontSize: 12,
-      fontWeight: FontWeight.w600,
-      color: const Color(0xFF4CAF50),
+      fontWeight: FontWeight.w700,
+      color: LudiColors.jade,
       decoration: TextDecoration.underline,
-      decorationColor: const Color(0xFF4CAF50),
+      decorationColor: LudiColors.jade,
     );
-    final mutedStyle = GoogleFonts.nunito(
+    final mutedStyle = ludiFont(
       fontSize: 12,
-      color: const Color(0xFF757575),
+      color: LudiColors.inkMuted,
     );
     return Column(
       children: [
@@ -686,190 +715,163 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF8F0),
+      backgroundColor: LudiColors.ivoryCanvas,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF2D2D2D)),
+          icon: const Icon(Icons.arrow_back_rounded, color: LudiColors.ink),
           onPressed: widget.onBack,
         ),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 40),
-              const MascotWidget(
-                expression: MascotExpression.thinking,
-                size: 100.0,
-              ),
-              const SizedBox(height: 24),
-              Text(
-                AppI18n.t('otp.title'),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF2D2D2D),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                AppI18n.t('otp.sentTo').replaceAll('{email}', widget.email),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 14,
-                  color: const Color(0xFF757575),
-                ),
-              ),
-              const SizedBox(height: 8),
-              // Demo hint banner (only shown when demoOtpHint is set).
-              if (widget.demoOtpHint != null) ...[
-                Container(
-                  margin: const EdgeInsets.only(top: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5E9),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: const Color(0xFF4CAF50).withAlpha(76),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Center(
+                    child: MascotWidget(
+                      expression: MascotExpression.thinking,
+                      size: 100.0,
+                      framed: true,
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.info_outline,
-                        color: Color(0xFF4CAF50),
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        AppI18n.t(
-                          'otp.demoHint',
-                        ).replaceAll('{code}', widget.demoOtpHint ?? ''),
-                        style: GoogleFonts.nunito(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF2E7D32),
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 20),
+                  Text(
+                    AppI18n.t('otp.title'),
+                    textAlign: TextAlign.center,
+                    style: LudiText.heading(color: LudiColors.ink),
                   ),
-                ),
-              ],
-              const SizedBox(height: 32),
-              _buildOtpFields(),
-              const SizedBox(height: 20),
-              if (widget.errorMessage != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
+                  const SizedBox(height: 8),
+                  Text(
+                    AppI18n.t('otp.sentTo').replaceAll('{email}', widget.email),
+                    textAlign: TextAlign.center,
+                    style: LudiText.subtitle(color: LudiColors.inkSecondary),
                   ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFEBEE),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: const Color(0xFFEF5350).withAlpha(76),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        color: Color(0xFFEF5350),
-                        size: 18,
+                  if (widget.demoOtpHint != null) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          widget.errorMessage!,
-                          style: GoogleFonts.nunito(
-                            fontSize: 13,
-                            color: const Color(0xFFC62828),
-                            fontWeight: FontWeight.w500,
+                      decoration: BoxDecoration(
+                        color: LudiColors.jadeTint,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: LudiColors.jadeBorder),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.info_outline_rounded,
+                            color: LudiColors.jade,
+                            size: 18,
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: widget.isLoading
-                      ? null
-                      : () {
-                          if (_getOtpCode().length == 6) {
-                            widget.onVerify(_getOtpCode());
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4CAF50),
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: const Color(
-                      0xFF4CAF50,
-                    ).withAlpha(150),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: widget.isLoading
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
+                          const SizedBox(width: 8),
+                          Text(
+                            AppI18n.t(
+                              'otp.demoHint',
+                            ).replaceAll('{code}', widget.demoOtpHint ?? ''),
+                            style: ludiFont(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: LudiColors.jadeDeep,
                             ),
                           ),
-                        )
-                      : Text(
-                          AppI18n.t('otp.verify'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    AppI18n.t('otp.didntReceive'),
-                    style: GoogleFonts.nunito(
-                      fontSize: 13,
-                      color: const Color(0xFF757575),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: widget.isLoading ? null : widget.onResend,
-                    child: Text(
-                      AppI18n.t('otp.resend'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF4CAF50),
+                        ],
                       ),
                     ),
+                  ],
+                  const SizedBox(height: 24),
+                  LudiCard(
+                    bottomLip: true,
+                    padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildOtpFields(),
+                        const SizedBox(height: 18),
+                        if (widget.errorMessage != null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: LudiColors.coralTint,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: LudiColors.coralBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  color: LudiColors.coral,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    widget.errorMessage!,
+                                    style: ludiFont(
+                                      fontSize: 13,
+                                      color: LudiColors.coralText,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        Ludi3DButton(
+                          label: AppI18n.t('otp.verify'),
+                          isLoading: widget.isLoading,
+                          onPressed: widget.isLoading
+                              ? null
+                              : () {
+                                  if (_getOtpCode().length == 6) {
+                                    widget.onVerify(_getOtpCode());
+                                  }
+                                },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        AppI18n.t('otp.didntReceive'),
+                        style: ludiFont(
+                          fontSize: 13,
+                          color: LudiColors.inkSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: widget.isLoading ? null : widget.onResend,
+                        child: Text(
+                          AppI18n.t('otp.resend'),
+                          style: ludiFont(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: LudiColors.jade,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -888,28 +890,34 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             keyboardType: TextInputType.number,
             textAlign: TextAlign.center,
             maxLength: 1,
-            style: GoogleFonts.nunito(
+            style: ludiFont(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF2D2D2D),
+              color: LudiColors.ink,
             ),
             decoration: InputDecoration(
               counterText: '',
               filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(vertical: 16),
+              fillColor: LudiColors.ivoryCanvas,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                borderSide: const BorderSide(
+                  color: LudiColors.warmBorder,
+                  width: 1.5,
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                borderSide: const BorderSide(
+                  color: LudiColors.warmBorder,
+                  width: 1.5,
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: const BorderSide(
-                  color: Color(0xFF4CAF50),
+                  color: LudiColors.jade,
                   width: 2,
                 ),
               ),

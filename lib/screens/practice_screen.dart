@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/game_state.dart';
 import '../providers/practice_state.dart';
 import '../services/app_i18n.dart';
+import '../theme/ludi_theme.dart';
 import 'practice/tile_recognition_screen.dart';
 import 'practice/tile_matching_screen.dart';
 import 'learn_screen.dart';
@@ -34,6 +34,17 @@ class PracticeScreen extends StatelessWidget {
 class _PracticeContent extends StatelessWidget {
   const _PracticeContent();
 
+  Widget _constrainedSliver(Widget child) {
+    return SliverToBoxAdapter(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final practiceState = context.watch<PracticeState>();
@@ -41,7 +52,8 @@ class _PracticeContent extends StatelessWidget {
 
     // Keep PracticeState's premium flag in sync with GameState so that a
     // subscription purchased mid-session immediately unlocks unlimited practice.
-    if (practiceState.isLoaded && practiceState.isPremiumFlag != game.isPremium) {
+    if (practiceState.isLoaded &&
+        practiceState.isPremiumFlag != game.isPremium) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         practiceState.updatePremium(game.isPremium);
       });
@@ -49,38 +61,31 @@ class _PracticeContent extends StatelessWidget {
 
     if (!practiceState.isLoaded) {
       return const Scaffold(
-        backgroundColor: Color(0xFFF5F9F3),
-        body: Center(child: CircularProgressIndicator()),
+        backgroundColor: LudiColors.ivoryCanvas,
+        body: Center(child: CircularProgressIndicator(color: LudiColors.jade)),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F9F3),
+      backgroundColor: LudiColors.ivoryCanvas,
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
             // Header
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+            _constrainedSliver(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       AppI18n.t('practice.title'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF2D2D2D),
-                      ),
+                      style: LudiText.display(color: LudiColors.ink),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       AppI18n.t('practice.subtitle'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 14,
-                        color: const Color(0xFF9E9E9E),
-                      ),
+                      style: LudiText.subtitle(color: LudiColors.inkSecondary),
                     ),
                   ],
                 ),
@@ -88,9 +93,9 @@ class _PracticeContent extends StatelessWidget {
             ),
 
             // Daily attempts card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+            _constrainedSliver(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                 child: _DailyAttemptsCard(
                   attemptsRemaining: practiceState.attemptsRemaining,
                   isPremium: game.isPremium,
@@ -99,9 +104,9 @@ class _PracticeContent extends StatelessWidget {
             ),
 
             // Live table practice (full hand against three AI opponents)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            _constrainedSliver(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: _TablePracticeCard(
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const TableScreen()),
@@ -112,61 +117,72 @@ class _PracticeContent extends StatelessWidget {
 
             // Weakness recommendation
             if (practiceState.results.isNotEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+              _constrainedSliver(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                   child: _WeaknessCard(practiceState: practiceState),
                 ),
               ),
 
             // Wrong-answer review practice (from GameState)
             if (game.wrongAnswerCount > 0)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+              _constrainedSliver(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                   child: _WrongAnswerPracticeCard(
                     count: game.wrongAnswerCount,
                     onTap: () {
                       game.startWrongAnswerReview();
-                      Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const LearnScreen(),
-                      ));
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const LearnScreen()),
+                      );
                     },
                     onViewAll: () {
-                      Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const WrongAnswersScreen(),
-                      ));
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const WrongAnswersScreen(),
+                        ),
+                      );
                     },
                   ),
                 ),
               ),
 
             // Practice modes header
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
-                child: Text(
-                  AppI18n.t('practice.modes'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF2D2D2D),
-                  ),
+            _constrainedSliver(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: LudiColors.jade,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      AppI18n.t('practice.modes'),
+                      style: LudiText.title(color: LudiColors.ink),
+                    ),
+                  ],
                 ),
               ),
             ),
 
             // Practice mode cards
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+            _constrainedSliver(
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   children: [
                     _PracticeModeCard(
                       title: AppI18n.t('practice.tileRecognition'),
                       subtitle: AppI18n.t('practice.tileRecognitionDesc'),
                       icon: Icons.visibility_rounded,
-                      color: const Color(0xFF4CAF50),
+                      color: LudiColors.jade,
                       accuracy: practiceState.getAccuracy('recognition'),
                       canPlay: practiceState.canPractice,
                       onTap: () => _startPractice(
@@ -180,7 +196,7 @@ class _PracticeContent extends StatelessWidget {
                       title: AppI18n.t('practice.tileMatching'),
                       subtitle: AppI18n.t('practice.tileMatchingDesc'),
                       icon: Icons.category_rounded,
-                      color: const Color(0xFF5B9BD5),
+                      color: LudiColors.sky,
                       accuracy: practiceState.getAccuracy('matching'),
                       canPlay: practiceState.canPractice,
                       onTap: () => _startPractice(
@@ -194,7 +210,7 @@ class _PracticeContent extends StatelessWidget {
                       title: AppI18n.t('practice.sequenceSorting'),
                       subtitle: AppI18n.t('practice.sequenceSortingDesc'),
                       icon: Icons.sort_rounded,
-                      color: const Color(0xFFE8B93E),
+                      color: LudiColors.gold,
                       accuracy: practiceState.getAccuracy('sorting'),
                       canPlay: practiceState.canPractice,
                       onTap: () => _startPractice(
@@ -208,7 +224,7 @@ class _PracticeContent extends StatelessWidget {
                       title: AppI18n.t('practice.rulesQuiz'),
                       subtitle: AppI18n.t('practice.rulesQuizDesc'),
                       icon: Icons.quiz_rounded,
-                      color: const Color(0xFF9C27B0),
+                      color: LudiColors.plum,
                       accuracy: practiceState.getAccuracy('rules'),
                       canPlay: practiceState.canPractice,
                       onTap: () => _startPractice(
@@ -222,7 +238,7 @@ class _PracticeContent extends StatelessWidget {
                       title: AppI18n.t('practice.speedChallenge'),
                       subtitle: AppI18n.t('practice.speedChallengeDesc'),
                       icon: Icons.bolt_rounded,
-                      color: const Color(0xFFFF6B35),
+                      color: LudiColors.ember,
                       accuracy: null,
                       speedBest: practiceState.speedBest,
                       canPlay: practiceState.canPractice,
@@ -239,22 +255,31 @@ class _PracticeContent extends StatelessWidget {
 
             // Recent activity
             if (practiceState.results.isNotEmpty) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
-                  child: Text(
-                    AppI18n.t('practice.recentActivity'),
-                    style: GoogleFonts.nunito(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF2D2D2D),
-                    ),
+              _constrainedSliver(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 4,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: LudiColors.gold,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        AppI18n.t('practice.recentActivity'),
+                        style: LudiText.title(color: LudiColors.ink),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+              _constrainedSliver(
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: _RecentActivityList(
                     results: practiceState.results.reversed.take(5).toList(),
                   ),
@@ -263,9 +288,7 @@ class _PracticeContent extends StatelessWidget {
             ],
 
             // Bottom padding
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 100),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 96)),
           ],
         ),
       ),
@@ -300,54 +323,69 @@ class _PracticeContent extends StatelessWidget {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: LudiColors.ivoryElevated,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            const Icon(Icons.lock_rounded, color: Color(0xFFE8B93E), size: 24),
-            const SizedBox(width: 8),
-            Text(
-              AppI18n.t('practice.dailyLimitReached'),
-              style: GoogleFonts.nunito(
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: LudiColors.goldTint,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.lock_rounded,
+                color: LudiColors.gold,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                AppI18n.t('practice.dailyLimitReached'),
+                style: ludiFont(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                  color: LudiColors.ink,
+                ),
               ),
             ),
           ],
         ),
         content: Text(
           AppI18n.t('practice.dailyLimitDesc').replaceAll(
-              '{n}', PracticeState.freeAttemptsPerDay.toString()),
-          style:
-              GoogleFonts.nunito(fontSize: 14, color: const Color(0xFF757575)),
+            '{n}',
+            PracticeState.freeAttemptsPerDay.toString(),
+          ),
+          style: LudiText.subtitle(color: LudiColors.inkSecondary),
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
             child: Text(
               AppI18n.t('practice.maybeLater'),
-              style: GoogleFonts.nunito(color: const Color(0xFF9E9E9E)),
+              style: ludiFont(
+                color: LudiColors.inkMuted,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-          ElevatedButton(
+          const SizedBox(width: 4),
+          Ludi3DButton.gold(
+            label: AppI18n.t('settings.upgradeToPro'),
+            expand: false,
+            height: 44,
+            lipHeight: 3,
+            fontSize: 14,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
             onPressed: () {
               Navigator.pop(dialogCtx);
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const PaywallScreen()),
               );
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4CAF50),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: Text(
-              AppI18n.t('settings.upgradeToPro'),
-              style: GoogleFonts.nunito(
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
           ),
         ],
       ),
@@ -366,76 +404,108 @@ class _DailyAttemptsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lipColor = isPremium ? LudiColors.goldLip : LudiColors.jadeLip;
     return Container(
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: isPremium
-            ? const LinearGradient(
-                colors: [Color(0xFFE8B93E), Color(0xFFF5D060)],
-              )
-            : const LinearGradient(
-                colors: [Color(0xFF4CAF50), Color(0xFF66BB6A)],
-              ),
-        borderRadius: BorderRadius.circular(16),
+        color: lipColor,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: LudiShadows.card,
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(50),
-              borderRadius: BorderRadius.circular(12),
+      padding: const EdgeInsets.only(bottom: 3.5),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: isPremium
+              ? const LinearGradient(
+                  colors: [LudiColors.gold, LudiColors.goldBright],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : const LinearGradient(
+                  colors: [LudiColors.jade, LudiColors.jadeBright],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(42),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(
+                isPremium
+                    ? Icons.all_inclusive_rounded
+                    : Icons.local_fire_department_rounded,
+                color: Colors.white,
+                size: 24,
+              ),
             ),
-            child: Icon(
-              isPremium ? Icons.all_inclusive : Icons.local_fire_department,
-              color: Colors.white,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isPremium
-                      ? AppI18n.t('practice.unlimitedPractice')
-                      : AppI18n.t('practice.dailyPractice'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isPremium
+                        ? AppI18n.t('practice.unlimitedPractice')
+                        : AppI18n.t('practice.dailyPractice'),
+                    style: ludiFont(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-                Text(
-                  isPremium
-                      ? AppI18n.t('practice.proUnlimitedDesc')
-                      : AppI18n.t('practice.sessionsRemaining')
-                          .replaceAll('{remaining}', attemptsRemaining.toString())
-                          .replaceAll(
-                              '{total}', PracticeState.freeAttemptsPerDay.toString()),
-                  style: GoogleFonts.nunito(
-                    fontSize: 13,
-                    color: Colors.white.withAlpha(200),
+                  const SizedBox(height: 1),
+                  Text(
+                    isPremium
+                        ? AppI18n.t('practice.proUnlimitedDesc')
+                        : AppI18n.t('practice.sessionsRemaining')
+                              .replaceAll(
+                                '{remaining}',
+                                attemptsRemaining.toString(),
+                              )
+                              .replaceAll(
+                                '{total}',
+                                PracticeState.freeAttemptsPerDay.toString(),
+                              ),
+                    style: ludiFont(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white.withAlpha(220),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          if (!isPremium)
-            ...List.generate(PracticeState.freeAttemptsPerDay, (i) {
-              final isUsed = i >= attemptsRemaining;
-              return Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Icon(
-                  isUsed ? Icons.circle_outlined : Icons.circle,
-                  size: 14,
-                  color: Colors.white.withAlpha(isUsed ? 100 : 255),
-                ),
-              );
-            }),
-        ],
+            if (!isPremium)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(PracticeState.freeAttemptsPerDay, (i) {
+                  final available = i < attemptsRemaining;
+                  return Container(
+                    width: 12,
+                    height: 12,
+                    margin: const EdgeInsets.only(left: 5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: available
+                          ? Colors.white
+                          : Colors.white.withAlpha(65),
+                      border: Border.all(
+                        color: Colors.white.withAlpha(180),
+                        width: 1.5,
+                      ),
+                    ),
+                  );
+                }),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -456,24 +526,27 @@ class _WeaknessCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF3E0),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFFE0B2)),
+        color: LudiColors.goldTint,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: LudiColors.goldBorder, width: 1.25),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.lightbulb_outline,
-                  color: Color(0xFFE65100), size: 20),
+              const Icon(
+                Icons.lightbulb_rounded,
+                color: LudiColors.gold,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Text(
                 AppI18n.t('practice.recommended'),
-                style: GoogleFonts.nunito(
+                style: ludiFont(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFFE65100),
+                  color: LudiColors.goldText,
                 ),
               ),
             ],
@@ -484,38 +557,44 @@ class _WeaknessCard extends StatelessWidget {
               children: [
                 Text(
                   AppI18n.t('practice.weakTiles'),
-                  style: GoogleFonts.nunito(
+                  style: ludiFont(
                     fontSize: 13,
-                    color: const Color(0xFF795548),
+                    fontWeight: FontWeight.w700,
+                    color: LudiColors.inkSecondary,
                   ),
                 ),
-                ...report.weakestTiles.take(3).map((tile) => Container(
-                      width: 28,
-                      height: 37,
-                      margin: const EdgeInsets.only(right: 4),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                            color: const Color(0xFFE65100), width: 1),
+                ...report.weakestTiles.take(3).map(
+                  (tile) => Container(
+                    width: 28,
+                    height: 37,
+                    margin: const EdgeInsets.only(right: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: LudiColors.gold, width: 1.2),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: Image.asset(
+                        'assets/tiles/$tile.png',
+                        fit: BoxFit.contain,
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: Image.asset(
-                          'assets/tiles/$tile.png',
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    )),
+                    ),
+                  ),
+                ),
               ],
             ),
           if (report.weakestCategories.isNotEmpty) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               AppI18n.t('practice.focusOn').replaceAll(
-                  '{categories}', report.weakestCategories.take(2).join(', ')),
-              style: GoogleFonts.nunito(
+                '{categories}',
+                report.weakestCategories.take(2).join(', '),
+              ),
+              style: ludiFont(
                 fontSize: 13,
-                color: const Color(0xFF795548),
+                fontWeight: FontWeight.w600,
+                color: LudiColors.inkSecondary,
               ),
             ),
           ],
@@ -532,60 +611,92 @@ class _TablePracticeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
+    return Container(
+      decoration: BoxDecoration(
+        color: LudiColors.tableRim,
         borderRadius: BorderRadius.circular(18),
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF2E6B50), Color(0xFF43845F)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+        boxShadow: LudiShadows.elevated,
+      ),
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [LudiColors.tableFelt, LudiColors.tableFeltDark],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: LudiColors.goldBright.withAlpha(90),
+                width: 1.25,
+              ),
             ),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(28),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(Icons.table_restaurant_rounded,
-                    color: Colors.white, size: 25),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppI18n.t('table.play'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(26),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: LudiColors.goldBright.withAlpha(110),
+                      width: 1,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      AppI18n.t('table.playDesc'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 12,
-                        color: Colors.white.withAlpha(200),
-                      ),
-                    ),
-                  ],
+                  ),
+                  child: const Icon(
+                    Icons.table_restaurant_rounded,
+                    color: LudiColors.goldBright,
+                    size: 25,
+                  ),
                 ),
-              ),
-              const Icon(Icons.arrow_forward_rounded,
-                  color: Colors.white, size: 22),
-            ],
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppI18n.t('table.play'),
+                        style: ludiFont(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        AppI18n.t('table.playDesc'),
+                        style: ludiFont(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white.withAlpha(210),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(28),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Colors.white,
+                    size: 19,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -618,28 +729,19 @@ class _PracticeModeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFEEEEEE)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(8),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+      child: LudiCard(
+        bottomLip: true,
+        padding: const EdgeInsets.all(15),
+        borderRadius: 17,
         child: Row(
           children: [
             Container(
-              width: 48,
-              height: 48,
+              width: 50,
+              height: 50,
               decoration: BoxDecoration(
-                color: color.withAlpha(25),
-                borderRadius: BorderRadius.circular(12),
+                color: color.withAlpha(24),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: color.withAlpha(65), width: 1.25),
               ),
               child: Icon(icon, color: color, size: 26),
             ),
@@ -650,69 +752,78 @@ class _PracticeModeCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.nunito(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF2D2D2D),
+                    style: ludiFont(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: LudiColors.ink,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: GoogleFonts.nunito(
-                      fontSize: 12,
-                      color: const Color(0xFF9E9E9E),
+                    style: ludiFont(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: LudiColors.inkSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-            if (accuracy != null && accuracy! > 0)
+            if (accuracy != null && accuracy! > 0) ...[
+              const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: color.withAlpha(20),
-                  borderRadius: BorderRadius.circular(8),
+                  color: color.withAlpha(22),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: color.withAlpha(55)),
                 ),
                 child: Text(
                   '${(accuracy! * 100).round()}%',
-                  style: GoogleFonts.nunito(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                  style: ludiFont(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
                     color: color,
                   ),
                 ),
-              )
-            else if (speedBest != null && speedBest! > 0)
+              ),
+            ] else if (speedBest != null && speedBest! > 0) ...[
+              const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: color.withAlpha(20),
-                  borderRadius: BorderRadius.circular(8),
+                  color: color.withAlpha(22),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: color.withAlpha(55)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.emoji_events, size: 14, color: color),
+                    Icon(Icons.emoji_events_rounded, size: 14, color: color),
                     const SizedBox(width: 4),
                     Text(
                       '$speedBest',
-                      style: GoogleFonts.nunito(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                      style: ludiFont(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
                         color: color,
                       ),
                     ),
                   ],
                 ),
               ),
+            ],
             const SizedBox(width: 8),
             Icon(
-              canPlay ? Icons.chevron_right : Icons.lock_outline,
-              color:
-                  canPlay ? const Color(0xFFBDBDBD) : const Color(0xFFE0E0E0),
+              canPlay ? Icons.chevron_right_rounded : Icons.lock_outline_rounded,
+              color: canPlay ? LudiColors.inkMuted : LudiColors.warmBorderStrong,
               size: 22,
             ),
           ],
@@ -757,48 +868,50 @@ class _RecentActivityList extends StatelessWidget {
       case 'speed':
         return Icons.bolt_rounded;
       default:
-        return Icons.play_arrow;
+        return Icons.play_arrow_rounded;
     }
   }
 
   Color _drillColor(String type) {
     switch (type) {
       case 'recognition':
-        return const Color(0xFF4CAF50);
+        return LudiColors.jade;
       case 'matching':
-        return const Color(0xFF5B9BD5);
+        return LudiColors.sky;
       case 'sorting':
-        return const Color(0xFFE8B93E);
+        return LudiColors.gold;
       case 'rules':
-        return const Color(0xFF9C27B0);
+        return LudiColors.plum;
       case 'speed':
-        return const Color(0xFFFF6B35);
+        return LudiColors.ember;
       default:
-        return const Color(0xFF757575);
+        return LudiColors.inkSecondary;
     }
   }
 
   String _timeAgo(DateTime dt) {
     final diff = DateTime.now().difference(dt);
     if (diff.inMinutes < 1) return AppI18n.t('practice.justNow');
-    if (diff.inMinutes < 60)
-      return AppI18n.t('practice.minutesAgo')
-          .replaceAll('{n}', diff.inMinutes.toString());
-    if (diff.inHours < 24)
-      return AppI18n.t('practice.hoursAgo')
-          .replaceAll('{n}', diff.inHours.toString());
-    return AppI18n.t('practice.daysAgo')
-        .replaceAll('{n}', diff.inDays.toString());
+    if (diff.inMinutes < 60) {
+      return AppI18n.t(
+        'practice.minutesAgo',
+      ).replaceAll('{n}', diff.inMinutes.toString());
+    }
+    if (diff.inHours < 24) {
+      return AppI18n.t(
+        'practice.hoursAgo',
+      ).replaceAll('{n}', diff.inHours.toString());
+    }
+    return AppI18n.t(
+      'practice.daysAgo',
+    ).replaceAll('{n}', diff.inDays.toString());
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFEEEEEE)),
-      ),
+    return LudiCard(
+      padding: EdgeInsets.zero,
+      borderRadius: 16,
       child: Column(
         children: results.asMap().entries.map((entry) {
           final index = entry.key;
@@ -810,19 +923,24 @@ class _RecentActivityList extends StatelessWidget {
           return Column(
             children: [
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: 38,
+                      height: 38,
                       decoration: BoxDecoration(
-                        color: color.withAlpha(20),
-                        borderRadius: BorderRadius.circular(10),
+                        color: color.withAlpha(22),
+                        borderRadius: BorderRadius.circular(11),
                       ),
-                      child: Icon(_drillIcon(r.drillType),
-                          color: color, size: 18),
+                      child: Icon(
+                        _drillIcon(r.drillType),
+                        color: color,
+                        size: 19,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -831,17 +949,17 @@ class _RecentActivityList extends StatelessWidget {
                         children: [
                           Text(
                             _drillLabel(r.drillType),
-                            style: GoogleFonts.nunito(
+                            style: ludiFont(
                               fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF2D2D2D),
+                              fontWeight: FontWeight.w700,
+                              color: LudiColors.ink,
                             ),
                           ),
                           Text(
                             _timeAgo(r.timestamp),
-                            style: GoogleFonts.nunito(
-                              fontSize: 11,
-                              color: const Color(0xFF9E9E9E),
+                            style: ludiFont(
+                              fontSize: 11.5,
+                              color: LudiColors.inkMuted,
                             ),
                           ),
                         ],
@@ -849,12 +967,14 @@ class _RecentActivityList extends StatelessWidget {
                     ),
                     Text(
                       r.drillType == 'speed'
-                          ? AppI18n.t('practice.tilesCount')
-                              .replaceAll('{count}', r.correctAnswers.toString())
+                          ? AppI18n.t('practice.tilesCount').replaceAll(
+                              '{count}',
+                              r.correctAnswers.toString(),
+                            )
                           : '$percentage%',
-                      style: GoogleFonts.nunito(
+                      style: ludiFont(
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         color: color,
                       ),
                     ),
@@ -862,7 +982,12 @@ class _RecentActivityList extends StatelessWidget {
                 ),
               ),
               if (!isLast)
-                const Divider(height: 1, indent: 64, endIndent: 16),
+                const Divider(
+                  height: 1,
+                  indent: 66,
+                  endIndent: 16,
+                  color: LudiColors.divider,
+                ),
             ],
           );
         }).toList(),
@@ -871,15 +996,17 @@ class _RecentActivityList extends StatelessWidget {
   }
 }
 
-
 // ── Wrong Answer Practice Card ──
 class _WrongAnswerPracticeCard extends StatelessWidget {
   final int count;
   final VoidCallback onTap;
   final VoidCallback onViewAll;
 
-  const _WrongAnswerPracticeCard(
-      {required this.count, required this.onTap, required this.onViewAll});
+  const _WrongAnswerPracticeCard({
+    required this.count,
+    required this.onTap,
+    required this.onViewAll,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -888,58 +1015,74 @@ class _WrongAnswerPracticeCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFEBEE),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFEF9A9A)),
+          color: LudiColors.coralTint,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: LudiColors.coralBorder, width: 1.25),
         ),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 46,
+              height: 46,
               decoration: BoxDecoration(
-                color: const Color(0xFFE53935).withAlpha(20),
-                borderRadius: BorderRadius.circular(12),
+                color: LudiColors.coral.withAlpha(24),
+                borderRadius: BorderRadius.circular(13),
               ),
-              child: const Icon(Icons.error_outline,
-                  color: Color(0xFFC62828), size: 24),
+              child: const Icon(
+                Icons.error_outline_rounded,
+                color: LudiColors.coralText,
+                size: 24,
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(AppI18n.t('practice.reviewMistakes'),
-                      style: GoogleFonts.nunito(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFFC62828))),
+                  Text(
+                    AppI18n.t('practice.reviewMistakes'),
+                    style: ludiFont(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: LudiColors.coralText,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
-                      AppI18n.t('practice.reviewMistakesDesc')
-                          .replaceAll('{count}', count.toString()),
-                      style: GoogleFonts.nunito(
-                          fontSize: 12,
-                          color: const Color(0xFFE57373))),
+                    AppI18n.t('practice.reviewMistakesDesc').replaceAll(
+                      '{count}',
+                      count.toString(),
+                    ),
+                    style: ludiFont(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: LudiColors.coral,
+                    ),
+                  ),
                   GestureDetector(
                     onTap: onViewAll,
                     child: Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
-                        'See all $count',
-                        style: GoogleFonts.nunito(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFFC62828),
-                            decoration: TextDecoration.underline),
+                        '${AppI18n.t('community.viewAll')} ($count)',
+                        style: ludiFont(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: LudiColors.coralText,
+                          decoration: TextDecoration.underline,
+                          decorationColor: LudiColors.coralText,
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded,
-                color: Color(0xFFC62828), size: 24),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: LudiColors.coralText,
+              size: 24,
+            ),
           ],
         ),
       ),

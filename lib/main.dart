@@ -5,7 +5,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/game_state.dart';
@@ -20,6 +19,7 @@ import 'screens/community_screen.dart';
 import 'screens/practice_screen.dart';
 import 'screens/more_screen.dart';
 import 'screens/placement_screen.dart';
+import 'theme/ludi_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -90,42 +90,7 @@ class MahjongApp extends StatelessWidget {
             key: ValueKey('ludi-app-$langVersion'),
             title: 'Ludi',
             debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              useMaterial3: true,
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFF4CAF50),
-                primary: const Color(0xFF4CAF50),
-                secondary: const Color(0xFFE8B93E),
-                surface: const Color(0xFFFFF8F0),
-              ),
-              scaffoldBackgroundColor: const Color(0xFFFFF8F0),
-              textTheme: GoogleFonts.nunitoTextTheme().apply(
-                bodyColor: const Color(0xFF2D2D2D),
-              ),
-              appBarTheme: const AppBarTheme(
-                backgroundColor: Colors.white,
-                elevation: 0,
-                centerTitle: true,
-                foregroundColor: Color(0xFF2D2D2D),
-              ),
-              elevatedButtonTheme: ElevatedButtonThemeData(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 16,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  textStyle: GoogleFonts.nunito(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
+            theme: LudiTheme.buildLightTheme(),
             home: const AuthGate(),
           );
         },
@@ -195,9 +160,9 @@ class _AuthFlowState extends State<_AuthFlow> {
   Widget build(BuildContext context) {
     if (!_checked) {
       return const Scaffold(
-        backgroundColor: Color(0xFFFFF8F0),
+        backgroundColor: LudiColors.ivoryCanvas,
         body: Center(
-          child: CircularProgressIndicator(color: Color(0xFF4CAF50)),
+          child: CircularProgressIndicator(color: LudiColors.jade),
         ),
       );
     }
@@ -207,9 +172,9 @@ class _AuthFlowState extends State<_AuthFlow> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            backgroundColor: Color(0xFFFFF8F0),
+            backgroundColor: LudiColors.ivoryCanvas,
             body: Center(
-              child: CircularProgressIndicator(color: Color(0xFF4CAF50)),
+              child: CircularProgressIndicator(color: LudiColors.jade),
             ),
           );
         }
@@ -250,8 +215,9 @@ class _LanguageGateState extends State<_LanguageGate> {
 
   Future<void> _checkChosen() async {
     final p = await SharedPreferences.getInstance();
-    if (mounted)
+    if (mounted) {
       setState(() => _hasChosen = p.getString('app_display_lang') != null);
+    }
   }
 
   void _onLanguageSelected() {
@@ -262,14 +228,15 @@ class _LanguageGateState extends State<_LanguageGate> {
   Widget build(BuildContext context) {
     if (_hasChosen == null) {
       return const Scaffold(
-        backgroundColor: Color(0xFFFFF8F0),
+        backgroundColor: LudiColors.ivoryCanvas,
         body: Center(
-          child: CircularProgressIndicator(color: Color(0xFF4CAF50)),
+          child: CircularProgressIndicator(color: LudiColors.jade),
         ),
       );
     }
-    if (!_hasChosen!)
+    if (!_hasChosen!) {
       return _LanguageSelectScreen(onSelected: _onLanguageSelected);
+    }
     return widget.child;
   }
 }
@@ -279,6 +246,7 @@ class _LanguageSelectScreen extends StatelessWidget {
   final VoidCallback onSelected;
 
   Future<void> _pick(BuildContext context, DisplayLang lang) async {
+    AudioService().playTileClick();
     final p = await SharedPreferences.getInstance();
     await p.setString('app_display_lang', lang == DisplayLang.zh ? 'zh' : 'en');
     AppI18n.set(lang);
@@ -291,84 +259,91 @@ class _LanguageSelectScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF8F0),
+      backgroundColor: LudiColors.ivoryCanvas,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Logo
-                  Image.asset(
-                    'assets/images/topbar_logo.png',
-                    width: 120,
-                    height: 120,
+                  Center(
+                    child: Container(
+                      width: 118,
+                      height: 118,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: LudiColors.ivoryElevated,
+                        border: Border.all(
+                          color: LudiColors.jadeBorder,
+                          width: 2.5,
+                        ),
+                        boxShadow: LudiShadows.elevated,
+                      ),
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/images/topbar_logo.png',
+                          width: 110,
+                          height: 110,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.medium,
+                        ),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 22),
+                  Text(
+                    AppI18n.t('auth.appName'),
+                    textAlign: TextAlign.center,
+                    style: ludiFont(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w900,
+                      color: LudiColors.jadeDeep,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Text(
                     AppI18n.t('lang.title'),
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: 24,
+                    style: ludiFont(
+                      fontSize: 19,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF2D2D2D),
+                      color: LudiColors.ink,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
                     AppI18n.t('lang.changeLater'),
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: 14,
-                      color: const Color(0xFF757575),
-                    ),
+                    style: LudiText.subtitle(color: LudiColors.inkMuted),
                   ),
-                  const SizedBox(height: 32),
-                  // ── 中文 ──
-                  ElevatedButton(
-                    onPressed: () => _pick(context, DisplayLang.zh),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF2D2D2D),
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(color: Color(0xFF4CAF50)),
-                      ),
-                    ),
-                    child: Text(
-                      '中文',
-                      style: GoogleFonts.nunito(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // ── English ──
-                  ElevatedButton(
-                    onPressed: () => _pick(context, DisplayLang.en),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF2D2D2D),
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(color: Color(0xFF4CAF50)),
-                      ),
-                    ),
-                    child: Text(
-                      'English',
-                      style: GoogleFonts.nunito(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  const SizedBox(height: 28),
+                  LudiCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _LanguageOptionButton(
+                          tileMark: '中',
+                          tileColor: LudiColors.jade,
+                          tileBg: LudiColors.jadeTint,
+                          label: AppI18n.t('lang.chinese'),
+                          onTap: () => _pick(context, DisplayLang.zh),
+                        ),
+                        const SizedBox(height: 14),
+                        _LanguageOptionButton(
+                          tileMark: 'En',
+                          tileColor: LudiColors.goldText,
+                          tileBg: LudiColors.goldTint,
+                          label: AppI18n.t('lang.english'),
+                          onTap: () => _pick(context, DisplayLang.en),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -376,6 +351,74 @@ class _LanguageSelectScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _LanguageOptionButton extends StatelessWidget {
+  const _LanguageOptionButton({
+    required this.tileMark,
+    required this.tileColor,
+    required this.tileBg,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String tileMark;
+  final Color tileColor;
+  final Color tileBg;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Ludi3DButton.outlined(
+      onPressed: onTap,
+      height: 66,
+      borderColor: LudiColors.jadeBorder,
+      lipColor: LudiColors.jadeBorder,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tileBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: tileColor.withAlpha(70),
+                width: 1.25,
+              ),
+            ),
+            child: Text(
+              tileMark,
+              style: ludiFont(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: tileColor,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              label,
+              style: ludiFont(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: LudiColors.ink,
+              ),
+            ),
+          ),
+          const Icon(
+            Icons.arrow_forward_rounded,
+            color: LudiColors.jade,
+            size: 22,
+          ),
+        ],
       ),
     );
   }
@@ -445,21 +488,24 @@ class _MainShellState extends State<MainShell> {
       ),
       bottomNavigationBar: ClipRect(
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white.withAlpha(200),
+              color: LudiColors.ivoryElevated.withAlpha(242),
+              border: const Border(
+                top: BorderSide(color: LudiColors.warmBorder, width: 1),
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withAlpha(13),
-                  blurRadius: 10,
-                  offset: const Offset(0, -2),
+                  color: const Color(0xFF1F2B24).withAlpha(14),
+                  blurRadius: 14,
+                  offset: const Offset(0, -3),
                 ),
               ],
             ),
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
@@ -494,41 +540,40 @@ class _MainShellState extends State<MainShell> {
     return GestureDetector(
       onTap: () {
         AudioService().playClick();
-        setState(() => _currentIndex = index);
+        switchToTab(index);
       },
       behavior: HitTestBehavior.opaque,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.0, end: active ? -2.0 : 0.0),
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        builder: (context, value, child) {
-          return Transform.translate(offset: Offset(0, value), child: child);
-        },
-        child: SizedBox(
-          width: 64,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
+      child: SizedBox(
+        width: 74,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              decoration: BoxDecoration(
+                color: active ? LudiColors.jadeTint : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
                 icon,
-                color: active
-                    ? const Color(0xFF4CAF50)
-                    : const Color(0xFFBDBDBD),
-                size: 24,
+                color: active ? LudiColors.jade : LudiColors.inkMuted,
+                size: 23,
               ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: GoogleFonts.nunito(
-                  fontSize: 10,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                  color: active
-                      ? const Color(0xFF4CAF50)
-                      : const Color(0xFFBDBDBD),
-                ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ludiFont(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                color: active ? LudiColors.jadeDeep : LudiColors.inkMuted,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 
+import '../theme/ludi_theme.dart';
+
 enum MascotExpression { happy, wink, excited, thinking, sad, content }
 
 enum MascotSize { small, medium, large }
@@ -22,10 +24,19 @@ class MascotWidget extends StatefulWidget {
   final MascotExpression expression;
   final double size;
 
+  /// When true, renders the mascot inside a soft Warm Jade & Ivory circular
+  /// medallion so it sits gracefully on ivory canvases with zero harsh edges.
+  final bool framed;
+  final Color? backdropColor;
+  final Color? ringColor;
+
   const MascotWidget({
     super.key,
     this.expression = MascotExpression.happy,
     this.size = 100.0,
+    this.framed = false,
+    this.backdropColor,
+    this.ringColor,
   });
 
   @override
@@ -41,7 +52,7 @@ class _MascotWidgetState extends State<MascotWidget>
     super.initState();
     _breathController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
+      duration: const Duration(milliseconds: 2200),
     )..repeat(reverse: true);
   }
 
@@ -55,30 +66,72 @@ class _MascotWidgetState extends State<MascotWidget>
 
   @override
   Widget build(BuildContext context) {
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final imgSize = widget.framed ? widget.size * 0.84 : widget.size;
+
+    final image = Image.asset(
+      _assetName,
+      width: imgSize,
+      height: imgSize,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (context, error, stackTrace) {
+        return CustomPaint(
+          size: Size.square(imgSize),
+          painter: _MascotPainter(expression: widget.expression),
+        );
+      },
+    );
+
+    final Widget mascotContent = widget.framed
+        ? Container(
+            width: widget.size,
+            height: widget.size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  widget.backdropColor ?? LudiColors.ivoryElevated,
+                  Color.lerp(
+                    widget.backdropColor ?? LudiColors.jadeTint,
+                    LudiColors.ivorySurface,
+                    0.35,
+                  )!,
+                ],
+                radius: 0.85,
+              ),
+              border: Border.all(
+                color: widget.ringColor ?? LudiColors.jadeBorder,
+                width: 2.5,
+              ),
+              boxShadow: LudiShadows.card,
+            ),
+            child: ClipOval(
+              child: Padding(
+                padding: EdgeInsets.all(widget.size * 0.08),
+                child: image,
+              ),
+            ),
+          )
+        : SizedBox(
+            width: widget.size,
+            height: widget.size,
+            child: image,
+          );
+
+    if (disableAnimations) {
+      return mascotContent;
+    }
+
     return AnimatedBuilder(
       animation: _breathController,
       builder: (context, child) {
-        final scale = 1.0 + (_breathController.value * 0.02);
-        return Transform.scale(
-          scale: scale,
-          child: child,
-        );
+        final scale = 1.0 + (_breathController.value * 0.018);
+        return Transform.scale(scale: scale, child: child);
       },
-      child: SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: Image.asset(
-          _assetName,
-          width: widget.size,
-          height: widget.size,
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) {
-            return CustomPaint(
-              painter: _MascotPainter(expression: widget.expression),
-            );
-          },
-        ),
-      ),
+      child: mascotContent,
     );
   }
 }
