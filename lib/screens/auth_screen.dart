@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, kDebugMode, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../main.dart' show firebaseAvailable;
 import '../services/analytics_service.dart';
@@ -228,89 +229,172 @@ class _AuthScreenState extends State<AuthScreen> {
     });
   }
 
+  Future<void> _toggleLanguage() async {
+    final next = AppI18n.current == DisplayLang.zh
+        ? DisplayLang.en
+        : DisplayLang.zh;
+    final langKey = next == DisplayLang.zh ? 'zh' : 'en';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('app_display_lang', langKey);
+    AppI18n.set(next);
+    AnalyticsService.instance.log('language_selected', {
+      'language': langKey,
+      'source': 'auth_toggle',
+    });
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Widget _buildLanguageToggle() {
+    final isZh = AppI18n.current == DisplayLang.zh;
+    final label = isZh ? 'EN' : '中文';
+    return Semantics(
+      button: true,
+      label: AppI18n.t('settings.language'),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _toggleLanguage,
+          borderRadius: BorderRadius.circular(20),
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: LudiColors.ivoryElevated,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: LudiColors.warmBorder, width: 1.25),
+              boxShadow: LudiShadows.soft,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.language_rounded,
+                  size: 16,
+                  color: LudiColors.jade,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: ludiFont(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: LudiColors.jadeDeep,
+                    height: 1.15,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_showOtpScreen) {
-      return _buildOtpBody(context);
-    }
-    return _buildAuthBody(context);
+    return ValueListenableBuilder<int>(
+      valueListenable: AppI18n.languageNotifier,
+      builder: (context, _, _) {
+        if (_showOtpScreen) {
+          return _buildOtpBody(context);
+        }
+        return _buildAuthBody(context);
+      },
+    );
   }
 
   Widget _buildAuthBody(BuildContext context) {
     return Scaffold(
       backgroundColor: LudiColors.ivoryCanvas,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const MascotWidget(
-                      expression: MascotExpression.happy,
-                      size: 112.0,
-                      framed: true,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      AppI18n.t('auth.appName'),
-                      style: ludiFont(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w900,
-                        color: LudiColors.jadeDeep,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      AppI18n.t('auth.tagline'),
-                      style: LudiText.subtitle(color: LudiColors.inkSecondary),
-                    ),
-                    const SizedBox(height: 24),
-                    LudiCard(
-                      bottomLip: true,
-                      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _buildLanguageToggle(),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Form(
+                      key: _formKey,
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          _buildEmailField(),
-                          const SizedBox(height: 14),
-                          _buildPasswordField(),
-                          const SizedBox(height: 14),
-                          if (_errorMessage != null) ...[
-                            _buildErrorBox(),
-                            const SizedBox(height: 14),
-                          ],
-                          _buildSubmitButton(),
-                          if (firebaseAvailable) ...[
-                            const SizedBox(height: 18),
-                            _buildDivider(),
-                            const SizedBox(height: 16),
-                            _buildGoogleButton(),
-                            if (!kIsWeb &&
-                                (defaultTargetPlatform == TargetPlatform.iOS ||
-                                    defaultTargetPlatform ==
-                                        TargetPlatform.macOS)) ...[
-                              const SizedBox(height: 12),
-                              _buildAppleButton(),
-                            ],
-                          ],
+                          const MascotWidget(
+                            expression: MascotExpression.happy,
+                            size: 112.0,
+                            framed: true,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            AppI18n.t('auth.appName'),
+                            style: ludiFont(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w900,
+                              color: LudiColors.jadeDeep,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            AppI18n.t('auth.tagline'),
+                            style: LudiText.subtitle(
+                              color: LudiColors.inkSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          LudiCard(
+                            bottomLip: true,
+                            padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildEmailField(),
+                                const SizedBox(height: 14),
+                                _buildPasswordField(),
+                                const SizedBox(height: 14),
+                                if (_errorMessage != null) ...[
+                                  _buildErrorBox(),
+                                  const SizedBox(height: 14),
+                                ],
+                                _buildSubmitButton(),
+                                if (firebaseAvailable) ...[
+                                  const SizedBox(height: 18),
+                                  _buildDivider(),
+                                  const SizedBox(height: 16),
+                                  _buildGoogleButton(),
+                                  if (!kIsWeb &&
+                                      (defaultTargetPlatform ==
+                                              TargetPlatform.iOS ||
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.macOS)) ...[
+                                    const SizedBox(height: 12),
+                                    _buildAppleButton(),
+                                  ],
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          _buildToggleRow(),
+                          const SizedBox(height: 6),
+                          _buildLegalLinks(),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    _buildToggleRow(),
-                    const SizedBox(height: 6),
-                    _buildLegalLinks(),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -599,16 +683,35 @@ class _AuthScreenState extends State<AuthScreen> {
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   }
 
+  Widget _buildLegalLink(String label, String url, TextStyle style) {
+    return InkWell(
+      onTap: () => _openLegalUrl(url),
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: Container(
+          padding: const EdgeInsets.only(bottom: 2),
+          decoration: const BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: LudiColors.jade, width: 1.15),
+            ),
+          ),
+          child: Text(label, style: style),
+        ),
+      ),
+    );
+  }
+
   Widget _buildLegalLinks() {
     final linkStyle = ludiFont(
-      fontSize: 12,
+      fontSize: 12.5,
+      height: 1.5,
       fontWeight: FontWeight.w700,
       color: LudiColors.jade,
-      decoration: TextDecoration.underline,
-      decorationColor: LudiColors.jade,
     );
     final mutedStyle = ludiFont(
       fontSize: 12,
+      height: 1.5,
       color: LudiColors.inkMuted,
     );
     return Column(
@@ -618,34 +721,23 @@ class _AuthScreenState extends State<AuthScreen> {
           textAlign: TextAlign.center,
           style: mutedStyle,
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 4),
         Wrap(
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 6,
+          runSpacing: 2,
           children: [
-            InkWell(
-              onTap: () => _openLegalUrl(_termsUrl),
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Text(
-                  AppI18n.t('settings.termsOfService'),
-                  style: linkStyle,
-                ),
-              ),
+            _buildLegalLink(
+              AppI18n.t('settings.termsOfService'),
+              _termsUrl,
+              linkStyle,
             ),
             Text('·', style: mutedStyle),
-            InkWell(
-              onTap: () => _openLegalUrl(_privacyUrl),
-              borderRadius: BorderRadius.circular(4),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Text(
-                  AppI18n.t('settings.privacyPolicy'),
-                  style: linkStyle,
-                ),
-              ),
+            _buildLegalLink(
+              AppI18n.t('settings.privacyPolicy'),
+              _privacyUrl,
+              linkStyle,
             ),
           ],
         ),
