@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart'
     show kIsWeb, kDebugMode, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../main.dart' show firebaseAvailable;
 import '../services/analytics_service.dart';
@@ -166,9 +165,15 @@ class _AuthScreenState extends State<AuthScreen> {
         });
       }
     } catch (_) {
-      setState(() {
-        _errorMessage = AppI18n.t('otp.failed');
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = AppI18n.t('otp.failed');
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -180,7 +185,7 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       final code = await FirebaseService.resendOtp(_pendingEmail!);
-      if (kDebugMode || kIsWeb) {
+      if (mounted && (kDebugMode || kIsWeb)) {
         setState(() => _demoOtpHint = code);
       }
       if (mounted) {
@@ -197,9 +202,15 @@ class _AuthScreenState extends State<AuthScreen> {
         );
       }
     } catch (_) {
-      setState(() {
-        _errorMessage = AppI18n.t('otp.resendFailed');
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = AppI18n.t('otp.resendFailed');
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 

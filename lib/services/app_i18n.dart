@@ -128,6 +128,8 @@ const Map<String, Map<String, String>> _strings = {
   'settings.upgradeToPro': {'en': 'Upgrade to Pro', 'zh': '升級至 Pro'},
   'settings.upgradeDesc': {'en': 'Unlimited hearts, practice sessions, and exclusive avatar frames', 'zh': '無限生命、無限練習及專屬頭像框'},
   'settings.viewPlans': {'en': 'View Plans', 'zh': '查看方案'},
+  'settings.proActive': {'en': 'Ludi Pro Active', 'zh': '已啟用 Ludi Pro'},
+  'settings.proActiveDesc': {'en': 'You have unlimited hearts, unlimited practice, and all exclusive avatar frames.', 'zh': '你已享有無限生命、無限練習及全部專屬頭像框。'},
   'settings.about': {'en': 'About', 'zh': '關於'},
   'settings.version': {'en': 'Version', 'zh': '版本'},
   'settings.termsOfService': {'en': 'Terms of Service', 'zh': '服務條款'},

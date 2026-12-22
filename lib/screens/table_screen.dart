@@ -65,24 +65,36 @@ class _TableScreenState extends State<TableScreen> {
             : LayoutBuilder(
                 builder: (context, constraints) {
                   final compact = constraints.maxWidth < 700;
+                  final tight =
+                      constraints.maxHeight < 640 || constraints.maxWidth < 360;
                   return Column(
                     children: [
                       _Header(
                         wall: engine.wall.length,
                         compact: compact,
+                        tight: tight,
                         onBack: () => Navigator.of(context).pop(),
                       ),
-                      _OpponentRow(engine: engine, compact: compact),
+                      _OpponentRow(
+                        engine: engine,
+                        compact: compact,
+                        tight: tight,
+                      ),
                       Expanded(
                         child: _TableBoard(
                           engine: engine,
                           compact: compact,
+                          tight: tight,
                           hasHumanClaim: _controller.hasHumanClaim,
                         ),
                       ),
                       if (_controller.hasHumanClaim)
                         _ClaimBar(controller: _controller),
-                      _HandArea(controller: _controller, compact: compact),
+                      _HandArea(
+                        controller: _controller,
+                        compact: compact,
+                        tight: tight,
+                      ),
                     ],
                   );
                 },
@@ -96,22 +108,34 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.wall,
     required this.compact,
+    required this.tight,
     required this.onBack,
   });
 
   final int wall;
   final bool compact;
+  final bool tight;
   final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, compact ? 6 : 12, 16, 4),
+      padding: EdgeInsets.fromLTRB(
+        tight ? 6 : 12,
+        tight ? 2 : (compact ? 6 : 12),
+        tight ? 10 : 16,
+        tight ? 2 : 4,
+      ),
       child: Row(
         children: [
           IconButton(
             onPressed: onBack,
-            icon: const Icon(Icons.close_rounded),
+            icon: Icon(Icons.close_rounded, size: tight ? 20 : 24),
+            visualDensity: tight ? VisualDensity.compact : VisualDensity.standard,
+            padding: tight ? const EdgeInsets.all(4) : const EdgeInsets.all(8),
+            constraints: tight
+                ? const BoxConstraints(minWidth: 32, minHeight: 32)
+                : null,
             tooltip: AppI18n.t('table.back'),
           ),
           Expanded(
@@ -121,7 +145,7 @@ class _Header extends StatelessWidget {
                 Text(
                   AppI18n.t('table.title'),
                   style: GoogleFonts.nunito(
-                    fontSize: compact ? 18 : 22,
+                    fontSize: tight ? 15 : (compact ? 18 : 22),
                     fontWeight: FontWeight.w800,
                     color: const Color(0xFF244A36),
                   ),
@@ -138,7 +162,10 @@ class _Header extends StatelessWidget {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: tight ? 8 : 12,
+              vertical: tight ? 3 : 6,
+            ),
             decoration: BoxDecoration(
               color: const Color(0xFFFFFFFF),
               borderRadius: BorderRadius.circular(20),
@@ -147,16 +174,16 @@ class _Header extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.grid_view_rounded,
-                  size: 15,
-                  color: Color(0xFF56A85C),
+                  size: tight ? 13 : 15,
+                  color: const Color(0xFF56A85C),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Text(
                   '${AppI18n.t('table.wall')} $wall',
                   style: GoogleFonts.nunito(
-                    fontSize: 12,
+                    fontSize: tight ? 11 : 12,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF4A5A4F),
                   ),
@@ -171,18 +198,25 @@ class _Header extends StatelessWidget {
 }
 
 class _OpponentRow extends StatelessWidget {
-  const _OpponentRow({required this.engine, required this.compact});
+  const _OpponentRow({
+    required this.engine,
+    required this.compact,
+    required this.tight,
+  });
 
   final TableEngine engine;
   final bool compact;
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
+    // Visual left -> top -> right matches counter-clockwise HK Mahjong seats:
+    // North (3, left/上家) -> West (2, across/對家) -> South (1, right/下家).
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 20),
       child: Row(
         children: [
-          for (final seat in [1, 2, 3])
+          for (final seat in [3, 2, 1])
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -190,6 +224,7 @@ class _OpponentRow extends StatelessWidget {
                   player: engine.players[seat],
                   active: engine.currentPlayer == seat,
                   compact: compact,
+                  tight: tight,
                 ),
               ),
             ),
@@ -204,11 +239,13 @@ class _OpponentPanel extends StatelessWidget {
     required this.player,
     required this.active,
     required this.compact,
+    required this.tight,
   });
 
   final TablePlayer player;
   final bool active;
   final bool compact;
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
@@ -216,8 +253,8 @@ class _OpponentPanel extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 8 : 12,
-        vertical: compact ? 6 : 9,
+        horizontal: tight ? 5 : (compact ? 8 : 12),
+        vertical: tight ? 3 : (compact ? 6 : 9),
       ),
       decoration: BoxDecoration(
         color: active ? const Color(0xFFF0F8EF) : const Color(0xFFFBF8F1),
@@ -231,10 +268,10 @@ class _OpponentPanel extends StatelessWidget {
         children: [
           Icon(
             active ? Icons.psychology_alt_rounded : Icons.smart_toy_outlined,
-            size: compact ? 16 : 20,
+            size: tight ? 13 : (compact ? 16 : 20),
             color: accent,
           ),
-          const SizedBox(width: 6),
+          SizedBox(width: tight ? 4 : 6),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,10 +279,10 @@ class _OpponentPanel extends StatelessWidget {
                 Text(
                   player.seatWind.toUpperCase(),
                   style: GoogleFonts.nunito(
-                    fontSize: compact ? 10 : 12,
+                    fontSize: tight ? 9 : (compact ? 10 : 12),
                     fontWeight: FontWeight.w800,
                     color: accent,
-                    letterSpacing: 0.6,
+                    letterSpacing: 0.5,
                   ),
                 ),
                 Text(
@@ -253,7 +290,7 @@ class _OpponentPanel extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.nunito(
-                    fontSize: compact ? 9 : 11,
+                    fontSize: tight ? 8.5 : (compact ? 9 : 11),
                     color: const Color(0xFF7E8B80),
                   ),
                 ),
@@ -263,7 +300,7 @@ class _OpponentPanel extends StatelessWidget {
           if (player.flowers.isNotEmpty)
             Text(
               '🌸${player.flowers.length}',
-              style: TextStyle(fontSize: compact ? 9 : 11),
+              style: TextStyle(fontSize: tight ? 8.5 : (compact ? 9 : 11)),
             ),
         ],
       ),
@@ -275,17 +312,24 @@ class _TableBoard extends StatelessWidget {
   const _TableBoard({
     required this.engine,
     required this.compact,
+    required this.tight,
     required this.hasHumanClaim,
   });
 
   final TableEngine engine;
   final bool compact;
+  final bool tight;
   final bool hasHumanClaim;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: EdgeInsets.fromLTRB(compact ? 8 : 28, 6, compact ? 8 : 28, 6),
+      margin: EdgeInsets.fromLTRB(
+        compact ? 8 : 28,
+        tight ? 3 : 6,
+        compact ? 8 : 28,
+        tight ? 3 : 6,
+      ),
       decoration: BoxDecoration(
         color: const Color(0xFF2E6B50),
         borderRadius: BorderRadius.circular(20),
@@ -302,12 +346,14 @@ class _TableBoard extends StatelessWidget {
         builder: (context, c) {
           return Stack(
             children: [
+              // Counter-clockwise seats: East (0, bottom), South (1, right),
+              // West (2, top/across), North (3, left).
               Positioned(
-                top: 8,
+                top: tight ? 4 : 8,
                 left: 0,
                 right: 0,
                 child: _RiverRow(
-                  player: engine.players[3],
+                  player: engine.players[2],
                   engine: engine,
                   align: WrapAlignment.center,
                   compact: compact,
@@ -317,7 +363,7 @@ class _TableBoard extends StatelessWidget {
                 top: c.maxHeight * 0.28,
                 left: 6,
                 child: _RiverColumn(
-                  player: engine.players[2],
+                  player: engine.players[3],
                   compact: compact,
                 ),
               ),
@@ -330,7 +376,7 @@ class _TableBoard extends StatelessWidget {
                 ),
               ),
               Positioned(
-                bottom: 8,
+                bottom: tight ? 4 : 8,
                 left: 0,
                 right: 0,
                 child: _RiverRow(
@@ -480,22 +526,36 @@ class _CenterTable extends StatelessWidget {
 }
 
 class _HandArea extends StatelessWidget {
-  const _HandArea({required this.controller, required this.compact});
+  const _HandArea({
+    required this.controller,
+    required this.compact,
+    required this.tight,
+  });
 
   final TableController controller;
   final bool compact;
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
     final engine = controller.engine;
     final player = engine.players[0];
+    final btnDensity = tight ? VisualDensity.compact : VisualDensity.standard;
+    final btnPad = tight
+        ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+        : null;
     return Container(
       decoration: const BoxDecoration(
         color: Color(0xFFFBF8F1),
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
         border: Border(top: BorderSide(color: Color(0xFFE8DFCE))),
       ),
-      padding: EdgeInsets.fromLTRB(compact ? 8 : 20, 6, compact ? 8 : 20, 8),
+      padding: EdgeInsets.fromLTRB(
+        tight ? 6 : (compact ? 8 : 20),
+        tight ? 4 : 6,
+        tight ? 6 : (compact ? 8 : 20),
+        tight ? 4 : 8,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -504,7 +564,7 @@ class _HandArea extends StatelessWidget {
               Text(
                 '${AppI18n.t('table.hand')} · ${player.seatWind.toUpperCase()}',
                 style: GoogleFonts.nunito(
-                  fontSize: compact ? 11 : 13,
+                  fontSize: tight ? 10 : (compact ? 11 : 13),
                   fontWeight: FontWeight.w800,
                   color: const Color(0xFF2E4A3A),
                 ),
@@ -514,7 +574,7 @@ class _HandArea extends StatelessWidget {
                 Text(
                   '${AppI18n.t('table.flowers')}: ${player.flowers.length}',
                   style: GoogleFonts.nunito(
-                    fontSize: 11,
+                    fontSize: tight ? 10 : 11,
                     color: const Color(0xFF7E8B80),
                   ),
                 ),
@@ -522,11 +582,11 @@ class _HandArea extends StatelessWidget {
           ),
           if (player.melds.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 3),
+              padding: const EdgeInsets.only(bottom: 2),
               child: Wrap(
                 alignment: WrapAlignment.center,
-                spacing: 10,
-                runSpacing: 3,
+                spacing: tight ? 6 : 10,
+                runSpacing: 2,
                 children: [
                   for (final meld in player.melds)
                     Row(
@@ -550,7 +610,10 @@ class _HandArea extends StatelessWidget {
                         ),
                         const SizedBox(width: 3),
                         for (final tile in meld.tiles)
-                          MahjongTile(tileId: tile, size: compact ? 20 : 25),
+                          MahjongTile(
+                            tileId: tile,
+                            size: tight ? 18 : (compact ? 20 : 25),
+                          ),
                       ],
                     ),
                 ],
@@ -558,9 +621,9 @@ class _HandArea extends StatelessWidget {
             ),
           if (engine.activeBao != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(bottom: 3),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFF3CD),
                   borderRadius: BorderRadius.circular(12),
@@ -576,7 +639,7 @@ class _HandArea extends StatelessWidget {
                     'reason': _baoReasonLabel(engine.activeBao!.reason),
                   }),
                   style: GoogleFonts.nunito(
-                    fontSize: 10,
+                    fontSize: tight ? 9.5 : 10,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF6B4E16),
                   ),
@@ -589,7 +652,7 @@ class _HandArea extends StatelessWidget {
             child: Wrap(
               alignment: WrapAlignment.center,
               spacing: 0,
-              runSpacing: 2,
+              runSpacing: tight ? 1 : 2,
               children: [
                 for (final tile in player.hand)
                   GestureDetector(
@@ -601,7 +664,7 @@ class _HandArea extends StatelessWidget {
                         : null,
                     child: MahjongTile(
                       tileId: tile,
-                      size: compact ? 28 : 38,
+                      size: tight ? 24 : (compact ? 28 : 38),
                       highlighted: controller.selectedTile == tile,
                     ),
                   ),
@@ -612,11 +675,11 @@ class _HandArea extends StatelessWidget {
               controller.hasHumanSelfKong ||
               controller.canDiscard)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: EdgeInsets.only(top: tight ? 3 : 4),
               child: Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,
-                runSpacing: 6,
+                runSpacing: 4,
                 children: [
                   if (controller.canDeclareWin)
                     FilledButton.icon(
@@ -624,11 +687,13 @@ class _HandArea extends StatelessWidget {
                         AudioService().playCorrect();
                         controller.declareSelfDraw();
                       },
-                      icon: const Icon(Icons.emoji_events_rounded, size: 17),
+                      icon: const Icon(Icons.emoji_events_rounded, size: 16),
                       label: Text(AppI18n.t('table.declareWin')),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFFD49B22),
                         foregroundColor: Colors.white,
+                        visualDensity: btnDensity,
+                        padding: btnPad,
                       ),
                     ),
                   for (final kong in controller.humanSelfKongs)
@@ -637,13 +702,15 @@ class _HandArea extends StatelessWidget {
                         AudioService().playTileClick();
                         controller.declareSelfKong(kong);
                       },
-                      icon: const Icon(Icons.layers_rounded, size: 16),
+                      icon: const Icon(Icons.layers_rounded, size: 15),
                       label: Text(
                         '${kong.kind == SelfKongKind.concealed ? AppI18n.t('table.concealedKong') : AppI18n.t('table.addedKong')} ${kong.tile.toUpperCase()}',
                       ),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF2E6B50),
                         foregroundColor: Colors.white,
+                        visualDensity: btnDensity,
+                        padding: btnPad,
                       ),
                     ),
                   if (controller.canDiscard)
@@ -656,6 +723,8 @@ class _HandArea extends StatelessWidget {
                             },
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF56A85C),
+                        visualDensity: btnDensity,
+                        padding: btnPad,
                       ),
                       child: Text(
                         controller.selectedTile == null

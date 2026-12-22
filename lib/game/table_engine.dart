@@ -222,6 +222,16 @@ class TableEngine {
       player.flowers.add(flower);
       replaced++;
       if (wall.isEmpty) {
+        // P1-1: Drawing the 7th (小花糊) or 8th (大花糊) flower on the final wall
+        // tile completes a legal flower win instead of forcing a wall draw.
+        if (player.flowers.length >= 7 &&
+            phase == TablePhase.playing &&
+            player.seatIndex == currentPlayer) {
+          _drewLastWallTile = true;
+          if (finishSelfDraw(player.seatIndex)) {
+            return (replacedCount: replaced, lastNonFlower: lastNonFlower);
+          }
+        }
         _finishDraw();
         return (replacedCount: replaced, lastNonFlower: lastNonFlower);
       }
@@ -465,6 +475,7 @@ class TableEngine {
   /// Ends the hand on a self-draw (or standalone flower win) when [player] has
   /// a legal winning hand.
   bool finishSelfDraw(int player) {
+    if (phase != TablePhase.playing || player != currentPlayer) return false;
     final score = scoreSelfDrawFor(player);
     if (score == null) return false;
     final p = players[player];
@@ -558,7 +569,9 @@ class TableEngine {
             tiles: [tile, tile, tile, tile],
           ),
         );
-      } else if (count >= 2) {
+      }
+      // P1-3: Holding 3 copies of a discard allows choosing Pong instead of Kong.
+      if (count >= 2) {
         options.add(
           ClaimOption(
             player: p.seatIndex,

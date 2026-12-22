@@ -3390,7 +3390,7 @@ final List<Lesson> defaultLessons = [
       DialogueMessage(
         speaker: 'mj',
         text:
-            'Concealed Hand (門前清) = 1 Faan bonus. This means you never called Chow, Pong, or Kong — your entire hand was built from draws only!',
+            'Concealed Hand (門前清) = 1 Faan bonus. This means you never claimed Chow, Pong, or Exposed Kong from opponents — Concealed Kongs (暗槓) still keep your hand concealed!',
       ),
       DialogueMessage(
         speaker: 'mj',
@@ -3420,7 +3420,7 @@ final List<Lesson> defaultLessons = [
         ],
         correctIndex: 1,
         explanation:
-            'A Concealed Hand means you never called Chow, Pong, or Kong — entirely self-drawn.',
+            'A Concealed Hand means you never claimed Chow, Pong, or Exposed Kong from opponents (Concealed Kongs still keep 門前清).',
       ),
       QuizQuestion(
         question: 'Self-draw + Concealed Hand + 1 Dragon Pong = ?',
@@ -3444,13 +3444,13 @@ final List<Lesson> defaultLessons = [
         options: [
           'You called Chow once',
           'You called Pong once',
-          'You never called Chow, Pong or Kong',
-          'You built the whole hand from your own draws',
+          'You never claimed Chow, Pong, or Exposed Kong',
+          'You built the whole hand from your own draws (including Concealed Kongs)',
         ],
         correctIndex: 2,
         correctIndexes: [2, 3],
         explanation:
-            'Any call — Chow, Pong or Kong — breaks 門前清; only a fully self-built hand keeps it.',
+            'Claiming an opponent\'s discard (Chow, Pong, or Exposed Kong) breaks 門前清; a self-built hand — including Concealed Kongs (暗槓) — keeps it.',
       ),
       QuizQuestion(
         type: QuizType.matching,
@@ -3518,7 +3518,7 @@ final List<Lesson> defaultLessons = [
       DialogueMessage(
         speaker: 'mj',
         text:
-            'In standard Hong Kong Cantonese rules, ONLY your matching flower (正花) gives 1 Faan. Non-matching flowers give 0 Faan - they just get replaced with a new draw. Some house rules add bonuses for collecting all 4 of a group, but we use the standard rule!',
+            'In Hong Kong Mahjong rules, each matching seat flower (正花) gives 1 Faan and non-matching flowers give 0 Faan — unless you collect all 4 Seasons or all 4 Plants (一台花), which scores 2 Faan total without adding the seat flower on top!',
       ),
     ],
     questions: [
@@ -4482,7 +4482,7 @@ final List<Lesson> defaultLessons = [
       DialogueMessage(
         speaker: 'mj',
         text:
-            'Concealed Kong: You draw the 4th copy yourself. Declare it face-DOWN (opponents see it\'s a Kong but not which tile). Draw replacement.',
+            'Concealed Kong: You draw the 4th copy yourself. Declare it face-DOWN (opponents see it\'s a Kong but not which tile), and it still preserves 門前清! Draw replacement.',
       ),
       DialogueMessage(
         speaker: 'mj',
@@ -4623,7 +4623,7 @@ final List<Lesson> defaultLessons = [
       DialogueMessage(
         speaker: 'mj',
         text:
-            'Robbing the Kong is dramatic! The player thought they were getting a bonus, but instead they dealt into your winning hand. It counts as them dealing to you.',
+            'Robbing the Kong is dramatic! The player thought they were getting a bonus, but instead they triggered your win — under Hong Kong rules, the robbed player covers the full self-draw total (搶槓包自摸).',
       ),
     ],
     questions: [

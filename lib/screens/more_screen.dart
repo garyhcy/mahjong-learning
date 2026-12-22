@@ -58,12 +58,48 @@ class _MoreScreenState extends State<MoreScreen> {
   Future<void> _loadAudioPrefs() async {
     final audio = AudioService();
     await audio.init();
+    final prefs = await SharedPreferences.getInstance();
+    final savedNotifications = prefs.getBool('pref_notifications_enabled');
+    final savedMascot = prefs.getString('pref_mascot_expression');
+    MascotExpression? restoredExpr;
+    if (savedMascot != null) {
+      for (final expr in MascotExpression.values) {
+        if (expr.name == savedMascot) {
+          restoredExpr = expr;
+          break;
+        }
+      }
+    }
     if (mounted) {
       setState(() {
         _soundEnabled = audio.sfxEnabled;
         _hapticEnabled = audio.hapticEnabled;
         _bgmEnabled = audio.bgmEnabled;
+        if (savedNotifications != null) {
+          _notificationsEnabled = savedNotifications;
+        }
+        if (restoredExpr != null) {
+          _selectedExpression = restoredExpr;
+        }
       });
+    }
+  }
+
+  bool _hasPasswordProvider() {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return false;
+      return user.providerData.any((p) => p.providerId == 'password');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  String? _currentUserEmail() {
+    try {
+      return FirebaseAuth.instance.currentUser?.email;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -241,12 +277,14 @@ class _MoreScreenState extends State<MoreScreen> {
                     subtitle: game.nickname, onTap: () {
                   _showEditNameDialog(game);
                 }),
-                _settingsDivider(),
-                _settingsRow(Icons.lock_rounded, AppI18n.t('settings.changePassword'),
-                    onTap: _showChangePasswordDialog),
+                if (_hasPasswordProvider()) ...[
+                  _settingsDivider(),
+                  _settingsRow(Icons.lock_rounded, AppI18n.t('settings.changePassword'),
+                      onTap: _showChangePasswordDialog),
+                ],
                 _settingsDivider(),
                 _settingsRow(Icons.email_rounded, AppI18n.t('settings.email'),
-                    subtitle: FirebaseAuth.instance.currentUser?.email ?? AppI18n.t('settings.notSignedIn')),
+                    subtitle: _currentUserEmail() ?? AppI18n.t('settings.notSignedIn')),
               ]),
               const SizedBox(height: 20),
 
@@ -255,8 +293,10 @@ class _MoreScreenState extends State<MoreScreen> {
               const SizedBox(height: 8),
               _settingsCard([
                 _settingsToggle(Icons.notifications_rounded, AppI18n.t('settings.notifications'),
-                    _notificationsEnabled, (v) {
+                    _notificationsEnabled, (v) async {
                   setState(() => _notificationsEnabled = v);
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('pref_notifications_enabled', v);
                 }),
                 _settingsDivider(),
                 _settingsToggle(
@@ -309,53 +349,84 @@ class _MoreScreenState extends State<MoreScreen> {
               // Subscription
               _sectionTitle(AppI18n.t('settings.subscription')),
               const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFE8B93E), Color(0xFFF5D060)],
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Column(
-                  children: [
-                    const Icon(Icons.workspace_premium_rounded,
-                        color: Colors.white, size: 36),
-                    const SizedBox(height: 10),
-                    Text(AppI18n.t('settings.upgradeToPro'),
-                        style: GoogleFonts.nunito(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white)),
-                    const SizedBox(height: 6),
-                    Text(
-                        AppI18n.t('settings.upgradeDesc'),
-                        style: GoogleFonts.nunito(
-                            fontSize: 13,
-                            color: Colors.white.withAlpha(210)),
-                        textAlign: TextAlign.center),
-                    const SizedBox(height: 14),
-                    ElevatedButton(
-                      onPressed: () {
-                        Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => const PaywallScreen()));
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFFE8B93E),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 32, vertical: 12),
-                      ),
-                      child: Text(AppI18n.t('settings.viewPlans'),
-                          style:
-                              GoogleFonts.nunito(fontWeight: FontWeight.w700)),
+              if (game.isPremium)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF4CAF50), Color(0xFF66BB6A)],
                     ),
-                  ],
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.verified_rounded,
+                          color: Colors.white, size: 36),
+                      const SizedBox(height: 10),
+                      Text(AppI18n.t('settings.proActive'),
+                          style: GoogleFonts.nunito(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white)),
+                      const SizedBox(height: 6),
+                      Text(
+                          AppI18n.t('settings.proActiveDesc'),
+                          style: GoogleFonts.nunito(
+                              fontSize: 13,
+                              color: Colors.white.withAlpha(225)),
+                          textAlign: TextAlign.center),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFE8B93E), Color(0xFFF5D060)],
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.workspace_premium_rounded,
+                          color: Colors.white, size: 36),
+                      const SizedBox(height: 10),
+                      Text(AppI18n.t('settings.upgradeToPro'),
+                          style: GoogleFonts.nunito(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white)),
+                      const SizedBox(height: 6),
+                      Text(
+                          AppI18n.t('settings.upgradeDesc'),
+                          style: GoogleFonts.nunito(
+                              fontSize: 13,
+                              color: Colors.white.withAlpha(210)),
+                          textAlign: TextAlign.center),
+                      const SizedBox(height: 14),
+                      ElevatedButton(
+                        onPressed: () {
+                          Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => const PaywallScreen()));
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFFE8B93E),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 32, vertical: 12),
+                        ),
+                        child: Text(AppI18n.t('settings.viewPlans'),
+                            style:
+                                GoogleFonts.nunito(fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               const SizedBox(height: 20),
 
               // About section
@@ -675,9 +746,11 @@ class _MoreScreenState extends State<MoreScreen> {
                 final label = item['label'] as String;
                 final isSelected = _selectedExpression == expr;
                 return GestureDetector(
-                  onTap: () {
+                  onTap: () async {
                     setState(() => _selectedExpression = expr);
                     Navigator.pop(ctx);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString('pref_mascot_expression', expr.name);
                   },
                   child: Container(
                     decoration: BoxDecoration(
