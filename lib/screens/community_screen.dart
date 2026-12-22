@@ -477,7 +477,7 @@ class CommunityScreen extends StatelessWidget {
   // ─── Leaderboard Section (with Add Friend button) ───
   Widget _buildLeaderboardSection(
       BuildContext context, int userXp, String nickname, GameState game) {
-    final uid = game.currentUid;
+    final uid = FirebaseService.authenticatedUid;
     final region = game.region;
     final myPlayerId = game.playerId ?? '';
 
@@ -553,7 +553,7 @@ class CommunityScreen extends StatelessWidget {
                     final merged = generateAndMergeLeaderboard(
                       region: region,
                       realDocs: realDocs,
-                      uid: uid!,
+                      uid: uid,
                       nickname: nickname,
                       avatarEmoji: game.avatarEmoji,
                       userXp: userXp,
@@ -611,7 +611,7 @@ class CommunityScreen extends StatelessWidget {
 
   // ─── Friends Section (real data) ───
   Widget _buildFriendsSection(BuildContext context, GameState game) {
-    final uid = game.currentUid;
+    final uid = FirebaseService.authenticatedUid;
     if (uid == null) {
       return const SizedBox.shrink();
     }

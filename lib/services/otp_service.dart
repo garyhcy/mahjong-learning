@@ -1,19 +1,15 @@
 import 'dart:math';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 /// OTP verification service.
 ///
-/// Two modes:
-/// - Firebase mode: stores OTP in Firestore `email_otps` collection with TTL.
-///   Email sending is deferred (currently surfaced via [lastGeneratedOtp] for
-///   testing). Production should wire a Cloud Function / extension to send.
-/// - Demo mode (Firebase unavailable): stores OTP in SharedPreferences and
-///   exposes it via [lastGeneratedOtp] so the UI can show it for testing.
+/// Client-direct Firestore `email_otps` writes are intentionally disabled for
+/// security (Firestore rules deny all client access to `email_otps`). OTP state
+/// is stored locally for demo/test UX, while real email verification uses
+/// Firebase Auth's built-in [User.sendEmailVerification] (or a future server
+/// Cloud Function via Admin SDK).
 class OtpService {
-  static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
   /// The most recently generated OTP (used by UI to display in demo/test mode).
   static String? lastGeneratedOtp;
 
@@ -33,27 +29,12 @@ class OtpService {
     final now = DateTime.now();
     final expiresAt = now.add(const Duration(minutes: 10));
 
-    // Always persist locally so demo mode + Firebase-fallback can verify.
     final sp = await SharedPreferences.getInstance();
     await sp.setString('otp_email', email);
     await sp.setString('otp_code', code);
     await sp.setInt('otp_generated_at', now.millisecondsSinceEpoch);
     await sp.setInt('otp_expires_at', expiresAt.millisecondsSinceEpoch);
     await sp.setInt('otp_attempts', 0);
-
-    // Also store in Firestore if Firebase is available (for real clients).
-    try {
-      await _firestore.collection('email_otps').doc(email).set({
-        'email': email,
-        'code': code,
-        'createdAt': FieldValue.serverTimestamp(),
-        'expiresAt': Timestamp.fromDate(expiresAt),
-        'attempts': 0,
-        'verified': false,
-      });
-    } catch (_) {
-      // Firebase unavailable — local-only is fine for demo.
-    }
 
     return code;
   }
@@ -85,27 +66,11 @@ class OtpService {
 
     if (storedCode != code) {
       await sp.setInt('otp_attempts', attempts + 1);
-      // Also reflect attempts to Firestore if available.
-      try {
-        await _firestore.collection('email_otps').doc(email).update({
-          'attempts': attempts + 1,
-        });
-      } catch (_) {}
       return OtpResult.invalid;
     }
 
-    // Success — mark verified.
+    // Success — mark verified locally and trigger Firebase Auth email verification.
     await sp.setBool('otp_verified_$email', true);
-    try {
-      await _firestore.collection('email_otps').doc(email).update({
-        'verified': true,
-        'verifiedAt': FieldValue.serverTimestamp(),
-      });
-    } catch (_) {}
-
-    // Also trigger Firebase email verification if a user exists, so that
-    // Firebase's own emailVerified flag also becomes true after the user
-    // clicks the link. This is a best-effort no-op in demo mode.
     try {
       await FirebaseAuth.instance.currentUser?.sendEmailVerification();
     } catch (_) {}

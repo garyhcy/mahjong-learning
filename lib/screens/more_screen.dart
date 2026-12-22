@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -421,7 +420,7 @@ class _MoreScreenState extends State<MoreScreen> {
                     );
                     if (confirmed != true) return;
                     try {
-                      await FirebaseAuth.instance.signOut();
+                      await FirebaseService.signOut();
                     } catch (_) {}
                     if (context.mounted) {
                       final game = context.read<GameState>();
@@ -1161,18 +1160,15 @@ class _MoreScreenState extends State<MoreScreen> {
                         if (confirmController.text.trim().toUpperCase() != 'DELETE') return;
                         setDialogState(() => isDeleting = true);
                         final user = FirebaseAuth.instance.currentUser;
-                        final userDocRef = user == null
-                            ? null
-                            : FirebaseFirestore.instance.collection('users').doc(user.uid);
-                        Map<String, dynamic>? backupDoc;
+                        Map<String, dynamic>? backupSnapshot;
                         bool docDeleted = false;
                         try {
-                          if (user != null && userDocRef != null) {
-                            // Snapshot user doc before removal so we can roll back if
+                          if (user != null) {
+                            // Snapshot user, public profile, and player_id docs
+                            // before removal so we can roll back atomically if
                             // Firebase Auth rejects deletion (e.g. requires-recent-login).
-                            final snap = await userDocRef.get();
-                            backupDoc = snap.data();
-                            await userDocRef.delete();
+                            backupSnapshot =
+                                await FirebaseService.snapshotAndDeleteUserData(user.uid);
                             docDeleted = true;
                             await user.delete();
                           }
@@ -1185,9 +1181,9 @@ class _MoreScreenState extends State<MoreScreen> {
                             await game.resetProgress();
                           }
                         } on FirebaseAuthException catch (e) {
-                          if (docDeleted && backupDoc != null && userDocRef != null) {
+                          if (docDeleted && backupSnapshot != null && user != null) {
                             try {
-                              await userDocRef.set(backupDoc);
+                              await FirebaseService.restoreUserData(user.uid, backupSnapshot);
                             } catch (_) {}
                           }
                           if (ctx.mounted) Navigator.pop(ctx);
@@ -1200,9 +1196,9 @@ class _MoreScreenState extends State<MoreScreen> {
                                 .showSnackBar(SnackBar(content: Text(msg)));
                           }
                         } catch (_) {
-                          if (docDeleted && backupDoc != null && userDocRef != null) {
+                          if (docDeleted && backupSnapshot != null && user != null) {
                             try {
-                              await userDocRef.set(backupDoc);
+                              await FirebaseService.restoreUserData(user.uid, backupSnapshot);
                             } catch (_) {}
                           }
                           if (ctx.mounted) Navigator.pop(ctx);

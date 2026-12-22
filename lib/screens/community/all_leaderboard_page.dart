@@ -42,7 +42,7 @@ class AllLeaderboardPage extends StatelessWidget {
             style: GoogleFonts.nunito(
                 fontWeight: FontWeight.w800, color: const Color(0xFF2D2D2D))),
       ),
-      body: uid == null
+      body: (uid == null || FirebaseService.authenticatedUid != uid)
           ? Center(
               child: Text(AppI18n.t('community.noRegionPlayers'),
                   style: GoogleFonts.nunito(color: const Color(0xFF9E9E9E))),

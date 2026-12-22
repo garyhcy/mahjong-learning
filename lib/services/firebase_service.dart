@@ -13,6 +13,13 @@ class FirebaseService {
 
   // Auth
   static User? get currentUser => _auth.currentUser;
+  static String? get authenticatedUid {
+    try {
+      return _auth.currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
   static Stream<User?> get authStateChanges => _auth.authStateChanges();
 
   static Future<String> signUp(String email, String password) async {
@@ -60,7 +67,15 @@ class FirebaseService {
     return await _auth.signInWithCredential(oauthCredential);
   }
 
+  static final RegExp _playerIdPattern = RegExp(r'^LD\d{4}$');
+  static final Map<String, String> _claimedPlayerIdCache = {};
+
+  static void clearSessionCache() {
+    _claimedPlayerIdCache.clear();
+  }
+
   static Future<void> signOut() async {
+    clearSessionCache();
     await _googleSignIn.signOut();
     await _auth.signOut();
   }
@@ -74,10 +89,58 @@ class FirebaseService {
   }
 
   static Future<void> savePlayerId(String uid, String playerId) async {
-    await _firestore.collection('users').doc(uid).set({
-      'playerId': playerId,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final candidate = playerId.trim().toUpperCase();
+    if (!_playerIdPattern.hasMatch(candidate)) return;
+
+    final userRef = _firestore.collection('users').doc(uid);
+    final pubRef = _firestore.collection('public_profiles').doc(uid);
+    final userSnap = await userRef.get();
+    final pubSnap = await pubRef.get();
+    final existingPid = pubSnap.data()?['playerId'] as String?;
+    if (existingPid != null && _playerIdPattern.hasMatch(existingPid)) {
+      final existingIdSnap = await _firestore.collection('player_ids').doc(existingPid).get();
+      if (existingIdSnap.exists && existingIdSnap.data()?['uid'] == uid) {
+        _claimedPlayerIdCache[uid] = existingPid;
+        return;
+      }
+    }
+
+    final idRef = _firestore.collection('player_ids').doc(candidate);
+    final idSnap = await idRef.get();
+    if (idSnap.exists && idSnap.data()?['uid'] != uid) return;
+
+    final cleanUser = _filterAllowedUserFields(userSnap.data());
+    cleanUser['playerId'] = candidate;
+    cleanUser['updatedAt'] = FieldValue.serverTimestamp();
+
+    final batch = _firestore.batch();
+    batch.set(userRef, cleanUser);
+    if (pubSnap.exists) {
+      batch.update(pubRef, {
+        'playerId': candidate,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      batch.set(pubRef, {
+        'uid': uid,
+        'nickname': 'Player',
+        'avatarEmoji': '🐼',
+        'avatarId': 'happy',
+        'xp': 0,
+        'streak': 0,
+        'region': 'HK',
+        'playerId': candidate,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    if (!idSnap.exists) {
+      batch.set(idRef, {
+        'uid': uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    _claimedPlayerIdCache[uid] = candidate;
   }
 
   static Future<String?> getPlayerId(String uid) async {
@@ -86,9 +149,16 @@ class FirebaseService {
   }
 
   static Future<Map<String, dynamic>?> getUserByPlayerId(String playerId) async {
-    final query = await _firestore.collection('users').where('playerId', isEqualTo: playerId).limit(1).get();
-    if (query.docs.isEmpty) return null;
-    return {'uid': query.docs.first.id, ...query.docs.first.data()!};
+    final normalized = playerId.trim().toUpperCase();
+    if (!_playerIdPattern.hasMatch(normalized)) return null;
+
+    final idDoc = await _firestore.collection('player_ids').doc(normalized).get();
+    final targetUid = idDoc.data()?['uid'] as String?;
+    if (targetUid == null || targetUid.isEmpty) return null;
+
+    final profileDoc = await _firestore.collection('public_profiles').doc(targetUid).get();
+    if (!profileDoc.exists || profileDoc.data() == null) return null;
+    return {'uid': targetUid, ...profileDoc.data()!};
   }
 
   // ── Region ──
@@ -156,10 +226,36 @@ class FirebaseService {
   }
 
   static Future<void> saveRegion(String uid, String region) async {
-    await _firestore.collection('users').doc(uid).set({
-      'region': region,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    if (!kSupportedRegions.contains(region)) return;
+    final userRef = _firestore.collection('users').doc(uid);
+    final pubRef = _firestore.collection('public_profiles').doc(uid);
+    final userSnap = await userRef.get();
+    final pubSnap = await pubRef.get();
+
+    final cleanUser = _filterAllowedUserFields(userSnap.data());
+    final existingUserPid = cleanUser['playerId'] as String?;
+    if (existingUserPid != null) {
+      if (!_playerIdPattern.hasMatch(existingUserPid)) {
+        cleanUser.remove('playerId');
+      } else {
+        final idSnap = await _firestore.collection('player_ids').doc(existingUserPid).get();
+        if (!idSnap.exists || idSnap.data()?['uid'] != uid) {
+          cleanUser.remove('playerId');
+        }
+      }
+    }
+    cleanUser['region'] = region;
+    cleanUser['updatedAt'] = FieldValue.serverTimestamp();
+
+    final batch = _firestore.batch();
+    batch.set(userRef, cleanUser);
+    if (pubSnap.exists) {
+      batch.update(pubRef, {
+        'region': region,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
   }
 
   // ── Friend System ──
@@ -173,7 +269,6 @@ class FirebaseService {
         .collection('friend_requests')
         .where('from', isEqualTo: fromUid)
         .where('to', isEqualTo: targetUid)
-        .where('status', isEqualTo: 'pending')
         .limit(1)
         .get();
     if (existing.docs.isNotEmpty) throw Exception('request_already_sent');
@@ -187,7 +282,8 @@ class FirebaseService {
         .get();
     if (reverse.docs.isNotEmpty) throw Exception('request_already_sent');
 
-    await _firestore.collection('friend_requests').add({
+    final requestId = '${fromUid}_$targetUid';
+    await _firestore.collection('friend_requests').doc(requestId).set({
       'from': fromUid,
       'to': targetUid,
       'status': 'pending',
@@ -226,26 +322,32 @@ class FirebaseService {
         .collection('friend_requests')
         .where('to', isEqualTo: uid)
         .where('status', isEqualTo: 'pending')
+        .limit(50)
         .snapshots();
   }
 
   static Stream<QuerySnapshot> getFriends(String uid) {
-    return _firestore.collection('users').doc(uid).collection('friends').snapshots();
+    return _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('friends')
+        .limit(100)
+        .snapshots();
   }
 
   static Future<Map<String, dynamic>?> getUserProfile(String uid) async {
-    final doc = await _firestore.collection('users').doc(uid).get();
+    final doc = await _firestore.collection('public_profiles').doc(uid).get();
     return doc.data();
   }
 
-  // ── Leaderboard ──
+  // ── Leaderboard (strictly non-PII public_profiles collection) ──
   static Stream<QuerySnapshot> getLeaderboard() {
-    return _firestore.collection('users').orderBy('xp', descending: true).limit(20).snapshots();
+    return _firestore.collection('public_profiles').orderBy('xp', descending: true).limit(20).snapshots();
   }
 
   static Stream<QuerySnapshot> getRegionLeaderboard(String region) {
     return _firestore
-        .collection('users')
+        .collection('public_profiles')
         .where('region', isEqualTo: region)
         .orderBy('xp', descending: true)
         .limit(30)
@@ -259,7 +361,6 @@ class FirebaseService {
   /// 與真實玩家重複的名字。回傳已按 XP 降序排序的清單。
   ///
   /// 同一 region 每次呼叫結果相同（deterministic），不會跳動。
-    /// 假玩家採本地合併，不寫 Firestore，deterministic，不跳動。
   /// 實作已抽至 [FakePlayers]；此處保留 thin wrapper 維持向後相容。
   static List<Map<String, dynamic>> generateLocalFakePlayers(
     String region, {
@@ -273,14 +374,187 @@ class FirebaseService {
     );
   }
 
-  // Save/Load Progress
-  static Future<void> saveProgress(Map<String, dynamic> data) async {
+  static const _allowedPracticeModes = <String>{
+    'tile_recognition',
+    'tile_matching',
+    'sequence_sorting',
+    'rules_quiz',
+    'speed_challenge',
+  };
+
+  static const _allowedAchievements = <String>{
+    'first_lesson', 'early_bird', 'streak_3', 'streak_7', 'perfect_quiz',
+    'five_lessons', 'first_stage', 'quick_learner', 'comeback', 'night_owl',
+    'streak_14', 'streak_30', 'ten_lessons', 'twenty_lessons', 'all_stages',
+    'social_3', 'social_10', 'first_match', 'match_5', 'match_win',
+    'speed_demon', 'explorer', 'gold_league', 'diamond_league',
+  };
+
+  static String _sanitizeString(
+    Object? raw, {
+    required String fallback,
+    required int maxLength,
+  }) {
+    final s = (raw is String ? raw.trim() : '');
+    if (s.isEmpty) return fallback;
+    return s.length > maxLength ? s.substring(0, maxLength) : s;
+  }
+
+  static int _clampInt(Object? raw, int minVal, int maxVal) {
+    final n = raw is num ? raw.toInt() : 0;
+    return n.clamp(minVal, maxVal);
+  }
+
+  // Save/Load Progress (private users/{uid} + public_profiles/{uid} + player_ids/{playerId})
+  static Future<String?> saveProgress(Map<String, dynamic> data) async {
     final user = _auth.currentUser;
-    if (user == null) return;
-    await _firestore.collection('users').doc(user.uid).set({
-      ...data,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    if (user == null) return null;
+    final uid = user.uid;
+
+    final nickname = _sanitizeString(data['nickname'], fallback: 'Player', maxLength: 32);
+    final avatarEmoji = _sanitizeString(data['avatarEmoji'], fallback: '🐼', maxLength: 16);
+    final avatarId = _sanitizeString(data['avatarId'], fallback: 'happy', maxLength: 32);
+    final xp = _clampInt(data['xp'], 0, 1000000);
+    final streak = _clampInt(data['streak'], 0, 10000);
+    final rawRegion = data['region'] as String?;
+    final region = (rawRegion != null && kSupportedRegions.contains(rawRegion)) ? rawRegion : 'HK';
+    final currentStageId = _sanitizeString(data['currentStageId'], fallback: 'stage1', maxLength: 32);
+    final rawLevel = data['userLevel'] as String?;
+    final userLevel = (rawLevel == 'Novice' || rawLevel == 'Amateur' || rawLevel == 'Expert')
+        ? rawLevel!
+        : 'Novice';
+
+    final rawAchievements = (data['achievements'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .where(_allowedAchievements.contains)
+        .toSet()
+        .take(24)
+        .toList();
+    final rawTimestamps = (data['lessonCompletionTimestamps'] as List<dynamic>? ?? const [])
+        .whereType<num>()
+        .map((e) => e.toInt())
+        .toList();
+    final timestamps = rawTimestamps.length > 100
+        ? rawTimestamps.sublist(rawTimestamps.length - 100)
+        : rawTimestamps;
+    final rawModes = (data['practiceModesCompleted'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .where(_allowedPracticeModes.contains)
+        .toSet()
+        .take(5)
+        .toList();
+
+    final completedStages = _sanitizeCompletedStages(data['completedStages']);
+    final lessonCompleted = <String, bool>{};
+    if (data['lessonCompleted'] is Map) {
+      for (final entry in (data['lessonCompleted'] as Map).entries.take(200)) {
+        lessonCompleted[entry.key.toString()] = entry.value == true;
+      }
+    }
+    final lessonBestAccuracy = <String, int>{};
+    if (data['lessonBestAccuracy'] is Map) {
+      for (final entry in (data['lessonBestAccuracy'] as Map).entries.take(200)) {
+        if (entry.value is num) {
+          lessonBestAccuracy[entry.key.toString()] = (entry.value as num).toInt().clamp(0, 100);
+        }
+      }
+    }
+
+    final userRef = _firestore.collection('users').doc(uid);
+    final pubRef = _firestore.collection('public_profiles').doc(uid);
+
+    String? claimedPid = _claimedPlayerIdCache[uid];
+    if (claimedPid == null) {
+      final pubSnap = await pubRef.get();
+      final existingPid = pubSnap.data()?['playerId'] as String?;
+      if (existingPid != null && _playerIdPattern.hasMatch(existingPid)) {
+        final idSnap = await _firestore.collection('player_ids').doc(existingPid).get();
+        if (idSnap.exists && idSnap.data()?['uid'] == uid) {
+          claimedPid = existingPid;
+          _claimedPlayerIdCache[uid] = existingPid;
+        }
+      }
+    }
+
+    Map<String, dynamic> buildPrivatePayload(String? pid) => {
+          'xp': xp,
+          'streak': streak,
+          'region': region,
+          'currentStageId': currentStageId,
+          'completedStages': completedStages,
+          'completedLessons': _clampInt(data['completedLessons'], 0, 500),
+          'lessonCompleted': lessonCompleted,
+          'lessonBestAccuracy': lessonBestAccuracy,
+          'achievements': rawAchievements,
+          'dailyXpEarned': _clampInt(data['dailyXpEarned'], 0, 10000),
+          'nickname': nickname,
+          'avatarEmoji': avatarEmoji,
+          'avatarId': avatarId,
+          'userLevel': userLevel,
+          if (pid != null) 'playerId': pid,
+          'lessonCompletionTimestamps': timestamps,
+          'practiceModesCompleted': rawModes,
+          'speedChallengeWins': _clampInt(data['speedChallengeWins'], 0, 10000),
+          'lastInactiveDays': _clampInt(data['lastInactiveDays'], 0, 10000),
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+
+    Map<String, dynamic> buildPublicPayload(String? pid) => {
+          'uid': uid,
+          'nickname': nickname,
+          'avatarEmoji': avatarEmoji,
+          'avatarId': avatarId,
+          'xp': xp,
+          'streak': streak,
+          'region': region,
+          'playerId': pid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+
+    if (claimedPid != null) {
+      // Full overwrite on userRef strips any deprecated pre-migration fields
+      // (such as legacy `email`) so strict hasOnly rules always succeed.
+      final batch = _firestore.batch();
+      batch.set(userRef, buildPrivatePayload(claimedPid));
+      batch.set(pubRef, buildPublicPayload(claimedPid));
+      await batch.commit();
+      return claimedPid;
+    }
+
+    final requestedPid = (data['playerId'] as String?)?.trim().toUpperCase();
+    for (int attempt = 0; attempt < 5; attempt++) {
+      final candidate = (attempt == 0 && requestedPid != null && _playerIdPattern.hasMatch(requestedPid))
+          ? requestedPid
+          : generatePlayerId();
+      final idRef = _firestore.collection('player_ids').doc(candidate);
+      final idSnap = await idRef.get();
+      if (idSnap.exists && idSnap.data()?['uid'] != uid) continue;
+
+      try {
+        final batch = _firestore.batch();
+        batch.set(userRef, buildPrivatePayload(candidate));
+        batch.set(pubRef, buildPublicPayload(candidate));
+        if (!idSnap.exists) {
+          batch.set(idRef, {
+            'uid': uid,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        _claimedPlayerIdCache[uid] = candidate;
+        return candidate;
+      } on FirebaseException catch (e) {
+        if (e.code == 'permission-denied') continue;
+        rethrow;
+      }
+    }
+
+    // Fallback: write progress without claiming a playerId if all retries collided.
+    final batch = _firestore.batch();
+    batch.set(userRef, buildPrivatePayload(null));
+    batch.set(pubRef, buildPublicPayload(null));
+    await batch.commit();
+    return null;
   }
 
   static Future<Map<String, dynamic>?> loadProgress() async {
@@ -288,5 +562,152 @@ class FirebaseService {
     if (user == null) return null;
     final doc = await _firestore.collection('users').doc(user.uid).get();
     return doc.data();
+  }
+
+  /// Atomically snapshots and deletes the signed-in user's private document,
+  /// public profile, and reserved player ID before calling [User.delete].
+  static Future<Map<String, dynamic>> snapshotAndDeleteUserData(String uid) async {
+    final userRef = _firestore.collection('users').doc(uid);
+    final pubRef = _firestore.collection('public_profiles').doc(uid);
+    final userSnap = await userRef.get();
+    final pubSnap = await pubRef.get();
+    final userDoc = userSnap.data();
+    final pubDoc = pubSnap.data();
+
+    final pid = (pubDoc?['playerId'] as String?) ?? (userDoc?['playerId'] as String?);
+    final hasValidPid = pid != null && _playerIdPattern.hasMatch(pid);
+    bool hadPlayerIdDoc = false;
+
+    final batch = _firestore.batch();
+    if (userSnap.exists) batch.delete(userRef);
+    if (pubSnap.exists) batch.delete(pubRef);
+    if (hasValidPid) {
+      final idRef = _firestore.collection('player_ids').doc(pid);
+      final idSnap = await idRef.get();
+      if (idSnap.exists && idSnap.data()?['uid'] == uid) {
+        hadPlayerIdDoc = true;
+        batch.delete(idRef);
+      }
+    }
+    await batch.commit();
+    _claimedPlayerIdCache.remove(uid);
+
+    return {
+      'userDoc': userDoc,
+      'pubDoc': pubDoc,
+      'playerId': hadPlayerIdDoc ? pid : null,
+    };
+  }
+
+  static const _allowedStageKeys = <String>{
+    'stage1', 'stage2', 'stage3', 'stage4', 'stage5',
+    'stage6', 'stage7', 'stage8', 'stage9', 'stage10',
+    'stage11', 'stage12', 'stage13', 'stage14', 'stage15',
+  };
+
+  static Map<String, Map<String, dynamic>> _sanitizeCompletedStages(Object? raw) {
+    final out = <String, Map<String, dynamic>>{};
+    if (raw is! Map) return out;
+    for (final entry in raw.entries) {
+      final key = entry.key.toString();
+      if (!_allowedStageKeys.contains(key)) continue;
+      final val = entry.value;
+      if (val is! Map) continue;
+      out[key] = {
+        'completedLessons': _clampInt(val['completedLessons'], 0, 50),
+        'lessonCount': _clampInt(val['lessonCount'], 0, 50),
+        'isUnlocked': val['isUnlocked'] == true,
+      };
+    }
+    return out;
+  }
+
+  static const _allowedUserKeys = <String>{
+    'xp', 'streak', 'region', 'currentStageId', 'completedStages',
+    'completedLessons', 'lessonCompleted', 'lessonBestAccuracy',
+    'achievements', 'dailyXpEarned', 'nickname', 'avatarEmoji',
+    'avatarId', 'userLevel', 'playerId', 'lessonCompletionTimestamps',
+    'practiceModesCompleted', 'speedChallengeWins', 'lastInactiveDays',
+  };
+
+  static const _allowedPublicKeys = <String>{
+    'uid', 'nickname', 'avatarEmoji', 'avatarId',
+    'xp', 'streak', 'region', 'playerId',
+  };
+
+  static Map<String, dynamic> _filterAllowedUserFields(Map<String, dynamic>? raw) {
+    if (raw == null) return <String, dynamic>{};
+    final out = <String, dynamic>{};
+    for (final e in raw.entries) {
+      if (!_allowedUserKeys.contains(e.key)) continue;
+      switch (e.key) {
+        case 'completedStages':
+          out[e.key] = _sanitizeCompletedStages(e.value);
+          break;
+        case 'achievements':
+          if (e.value is List) {
+            out[e.key] = (e.value as List)
+                .map((x) => x.toString())
+                .where(_allowedAchievements.contains)
+                .toSet()
+                .take(24)
+                .toList();
+          }
+          break;
+        case 'practiceModesCompleted':
+          if (e.value is List) {
+            out[e.key] = (e.value as List)
+                .map((x) => x.toString())
+                .where(_allowedPracticeModes.contains)
+                .toSet()
+                .take(5)
+                .toList();
+          }
+          break;
+        default:
+          out[e.key] = e.value;
+      }
+    }
+    return out;
+  }
+
+  /// Rolls back [snapshotAndDeleteUserData] if [User.delete] fails
+  /// (e.g. `requires-recent-login`).
+  static Future<void> restoreUserData(String uid, Map<String, dynamic> snapshot) async {
+    final userDoc = snapshot['userDoc'] as Map<String, dynamic>?;
+    final pubDoc = snapshot['pubDoc'] as Map<String, dynamic>?;
+    final pid = snapshot['playerId'] as String?;
+
+    final batch = _firestore.batch();
+    if (userDoc != null) {
+      final filteredUser = _filterAllowedUserFields(userDoc);
+      if (pid == null) {
+        filteredUser.remove('playerId');
+      } else {
+        filteredUser['playerId'] = pid;
+      }
+      filteredUser['updatedAt'] = FieldValue.serverTimestamp();
+      batch.set(_firestore.collection('users').doc(uid), filteredUser);
+    }
+    if (pubDoc != null) {
+      final filteredPub = <String, dynamic>{
+        for (final e in pubDoc.entries)
+          if (_allowedPublicKeys.contains(e.key)) e.key: e.value,
+        'uid': uid,
+        'playerId': pid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      batch.set(_firestore.collection('public_profiles').doc(uid), filteredPub);
+    }
+    if (pid != null && _playerIdPattern.hasMatch(pid)) {
+      batch.set(_firestore.collection('player_ids').doc(pid), {
+        'uid': uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    if (pid != null) {
+      _claimedPlayerIdCache[uid] = pid;
+    }
   }
 }

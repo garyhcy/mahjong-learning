@@ -161,7 +161,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
 
   String? get targetStageId => _targetStageId;
   bool get cloudEnabled => _cloudEnabled;
-  bool get cloudConnected => _cloudEnabled && _cloudUid != null;
+  bool get cloudConnected => _cloudEnabled && currentUid != null;
 
   // ── New getters ──
   String? get lastLessonId => _lastLessonId;
@@ -194,12 +194,8 @@ class GameState extends ChangeNotifier with FriendsMixin {
   String? get playerId => _playerId;
   String get region => _region;
   String? get currentUid {
-    if (!_cloudEnabled) return _cloudUid;
-    try {
-      return FirebaseService.currentUser?.uid ?? _cloudUid;
-    } catch (_) {
-      return _cloudUid;
-    }
+    if (!_cloudEnabled) return null;
+    return FirebaseService.authenticatedUid;
   }
   // ── Wrong answer getters ──
   List<WrongAnswer> get wrongAnswers => List.unmodifiable(_wrongAnswers);
@@ -1201,7 +1197,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
       };
     }
 
-    await FirebaseService.saveProgress({
+    final authoritativePid = await FirebaseService.saveProgress({
       'xp': _xp,
       'streak': _streak,
       'region': _region,
@@ -1223,6 +1219,11 @@ class GameState extends ChangeNotifier with FriendsMixin {
       'speedChallengeWins': _speedChallengeWins,
       'lastInactiveDays': _lastInactiveDays,
     });
+    if (authoritativePid != null && authoritativePid != _playerId) {
+      _playerId = authoritativePid;
+      await ProgressStorage.savePlayerId(authoritativePid);
+      notifyListeners();
+    }
   }
 
   Future<void> _loadFromCloud() async {
@@ -1337,22 +1338,20 @@ class GameState extends ChangeNotifier with FriendsMixin {
       if (cloudInactiveDays > _lastInactiveDays)
         _lastInactiveDays = cloudInactiveDays;
 
-      // Sync playerId from cloud (only accept well-formed LD#### IDs; regenerate if legacy)
+      // Sync playerId from cloud (prefer existing immutable cloud LD#### ID so
+      // signing in on a second device adopts the reserved ID instead of fighting
+      // Firestore immutability rules).
       final cloudPlayerId = data['playerId'] as String?;
+      final isCloudValid =
+          cloudPlayerId != null && RegExp(r'^LD\d{4}$').hasMatch(cloudPlayerId);
       final isLocalValid =
           _playerId != null && RegExp(r'^LD\d{4}$').hasMatch(_playerId!);
-      if (isLocalValid) {
-        // Local already correct; if cloud is legacy/different, push local back to cloud
-        if (cloudPlayerId != _playerId) {
-          // will be synced by _syncToCloud() below
+      if (isCloudValid) {
+        if (_playerId != cloudPlayerId) {
+          _playerId = cloudPlayerId;
+          await ProgressStorage.savePlayerId(_playerId!);
         }
-      } else if (cloudPlayerId != null &&
-          cloudPlayerId.isNotEmpty &&
-          RegExp(r'^LD\d{4}$').hasMatch(cloudPlayerId)) {
-        // Cloud is well-formed, adopt it
-        _playerId = cloudPlayerId;
-        await ProgressStorage.savePlayerId(_playerId!);
-      } else {
+      } else if (!isLocalValid) {
         // Both missing or legacy: generate a fresh well-formed ID
         _playerId = FirebaseService.generatePlayerId();
         await ProgressStorage.savePlayerId(_playerId!);
@@ -1375,7 +1374,9 @@ class GameState extends ChangeNotifier with FriendsMixin {
   /// Disable cloud sync (called on logout).
   void disableCloudSync() {
     _cloudSyncActive = false;
+    _cloudUid = null;
     _cloudSyncTimer?.cancel();
+    FirebaseService.clearSessionCache();
   }
 
   /// Reset all local progress (used by Delete Account flow).
@@ -1457,7 +1458,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
       lastInactiveDays: _lastInactiveDays,
     );
 
-    // Trigger debounced sync to Firebase users/{uid} for signed-in users.
+    // Trigger debounced sync to Firebase users/{uid} & public_profiles/{uid}.
     _scheduleCloudSync();
   }
 
@@ -1471,6 +1472,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
 
   void setRegion(String r) {
     _region = r;
+    _scheduleCloudSync();
     notifyListeners();
   }
 

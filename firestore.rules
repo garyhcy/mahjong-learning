@@ -1,43 +1,363 @@
 rules_version = '2';
+
+// ============================================================================
+// Assumed Data Model (Ludi - Hong Kong Mahjong Learning & Community App)
+// ============================================================================
+// 1. users/{uid} (Private owner-only profile & learning progress; NO email/PII or entitlements):
+//    - xp: int (0..1000000, optional)
+//    - streak: int (0..10000, optional)
+//    - region: string (supported 2-letter region code, optional)
+//    - currentStageId: string (1..32, optional)
+//    - completedStages: map (keys stage1..stage15, each {completedLessons: int, lessonCount: int, isUnlocked: bool}, optional)
+//    - completedLessons: int (0..500, optional)
+//    - lessonCompleted: map (size <= 200, optional)
+//    - lessonBestAccuracy: map (size <= 200, optional)
+//    - achievements: list (unique fixed vocabulary, size <= 24, optional)
+//    - dailyXpEarned: int (0..10000, optional)
+//    - nickname: string (1..32, optional)
+//    - avatarEmoji: string (1..16, optional)
+//    - avatarId: string (1..32, optional)
+//    - userLevel: string ('Novice' | 'Amateur' | 'Expert', optional)
+//    - playerId: null | string (^LD[0-9]{4}$, immutable once validly reserved in player_ids/{playerId})
+//    - lessonCompletionTimestamps: list (size <= 100, optional)
+//    - practiceModesCompleted: list (unique fixed vocabulary, size <= 5, optional)
+//    - speedChallengeWins: int (0..10000, optional)
+//    - lastInactiveDays: int (0..10000, optional)
+//    - updatedAt: timestamp (required, == request.time)
+//
+// 2. public_profiles/{uid} (Non-PII public leaderboard & friend discovery):
+//    - uid: string (required, immutable, == uid == request.auth.uid)
+//    - nickname: string (required, 1..32)
+//    - avatarEmoji: string (required, 1..16)
+//    - avatarId: string (required, 1..32)
+//    - xp: int (required, 0..1000000; note: migrate to Cloud Functions for future leaderboard anti-cheat)
+//    - streak: int (required, 0..10000)
+//    - region: string (required, supported 2-letter region code)
+//    - playerId: null | string (optional, ^LD[0-9]{4}$, immutable once validly reserved in player_ids/{playerId})
+//    - updatedAt: timestamp (required, == request.time)
+//
+// 3. player_ids/{playerId} (Unique LD#### reservation preventing playerId hijacking & squatting):
+//    - uid: string (required, immutable, == request.auth.uid)
+//    - createdAt: timestamp (required, == request.time)
+//
+// 4. users/{uid}/friends/{friendUid} (Two-sided mutual friendship created atomically with friend_requests):
+//    - friendUid: string (required, == friendUid != uid)
+//    - requestId: string (required, ^[A-Za-z0-9_-]{1,257}$, references pending->accepted friend_requests doc)
+//    - addedAt: timestamp (required, == request.time)
+//
+// 5. friend_requests/{requestId} (Deterministic pair ID '{from}_{to}' on create prevents duplicate spam & poisoned IDs):
+//    - from: string (required, immutable, == request.auth.uid on create)
+//    - to: string (required, immutable, 1..128, != from, must exist in public_profiles)
+//    - status: string (required, 'pending' on create, 'accepted' | 'rejected' on update by `to`; 'accepted' requires both reciprocal friends docs atomically)
+//    - createdAt: timestamp (required, immutable, == request.time on create)
+//
+// 6. users/{uid}/app/{docId} & email_otps/{email}: Denied for all client access (server-only / legacy).
+//
+// ============================================================================
+// Access Matrix
+// ============================================================================
+// - users/{uid}: get/create/update/delete -> owner only; list -> denied
+// - users/{uid}/friends/{friendUid}: get/delete -> owner; list -> owner (limit <= 100); create/update -> recipient of pending->accepted friend_request (atomic batch)
+// - users/{uid}/app/{docId}: all -> denied
+// - public_profiles/{uid}: get -> authenticated users; list -> authenticated users (limit <= 50); create/update/delete -> owner (delete requires freeing owned player_ids)
+// - player_ids/{playerId}: get -> authenticated users; list/update -> denied; create -> authenticated owner atomically bound to public_profiles; delete -> owner atomically with public_profiles
+// - friend_requests/{requestId}: get -> sender (`from`) or recipient (`to`); list -> sender or recipient (limit <= 50); create -> sender (deterministic '{from}_{to}' ID); update -> recipient (`status` only, atomic reciprocal check on 'accepted'); delete -> sender while pending
+// - email_otps/{email} & /{document=**}: all -> denied
+// ============================================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid} {
-      allow read, list: if request.auth != null;
-      allow create, update, delete: if request.auth != null && request.auth.uid == uid;
+    function isAuthenticated() {
+      return request.auth != null;
+    }
 
-      match /friends/{friendUid} {
-        allow read, delete: if request.auth != null && request.auth.uid == uid;
-        allow create, update: if request.auth != null && (
-          request.auth.uid == uid
-          || (
-            request.auth.uid == friendUid
-            && request.resource.data.friendUid == friendUid
-            && request.resource.data.requestId is string
-            && get(/databases/$(database)/documents/friend_requests/$(request.resource.data.requestId)).data.from == uid
-            && get(/databases/$(database)/documents/friend_requests/$(request.resource.data.requestId)).data.to == friendUid
-            && get(/databases/$(database)/documents/friend_requests/$(request.resource.data.requestId)).data.status == 'pending'
-            && getAfter(/databases/$(database)/documents/friend_requests/$(request.resource.data.requestId)).data.status == 'accepted'
-          )
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidPlayerId(pid) {
+      return pid is string && pid.matches('^LD[0-9]{4}$');
+    }
+
+    function isValidFriendRequestCreateId(reqId) {
+      return reqId is string
+        && reqId.matches('^[A-Za-z0-9_-]{1,128}_[A-Za-z0-9_-]{1,128}$');
+    }
+
+    function isValidFriendRequestRefId(reqId) {
+      return reqId is string
+        && reqId.matches('^[A-Za-z0-9_-]{1,257}$');
+    }
+
+    function isSupportedRegion(region) {
+      return region is string && region in [
+        'HK', 'TW', 'CN', 'SG', 'MY', 'MO', 'JP', 'KR', 'TH', 'VN', 'ID', 'PH', 'IN',
+        'US', 'CA', 'MX',
+        'GB', 'IE', 'DE', 'FR', 'IT', 'ES', 'NL', 'BE', 'SE', 'NO', 'DK', 'FI',
+        'CH', 'AT', 'PT', 'PL', 'CZ', 'GR',
+        'AU', 'NZ',
+        'BR', 'AR'
+      ];
+    }
+
+    function isValidAchievementsList(items) {
+      return items is list
+        && items.size() <= 24
+        && items.hasOnly([
+          'first_lesson', 'early_bird', 'streak_3', 'streak_7', 'perfect_quiz',
+          'five_lessons', 'first_stage', 'quick_learner', 'comeback', 'night_owl',
+          'streak_14', 'streak_30', 'ten_lessons', 'twenty_lessons', 'all_stages',
+          'social_3', 'social_10', 'first_match', 'match_5', 'match_win',
+          'speed_demon', 'explorer', 'gold_league', 'diamond_league'
+        ])
+        && items.toSet().size() == items.size();
+    }
+
+    function isValidPracticeModesList(items) {
+      return items is list
+        && items.size() <= 5
+        && items.hasOnly([
+          'tile_recognition', 'tile_matching', 'sequence_sorting',
+          'rules_quiz', 'speed_challenge'
+        ])
+        && items.toSet().size() == items.size();
+    }
+
+    function isValidStageEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['completedLessons', 'lessonCount', 'isUnlocked'])
+        && entry.keys().hasOnly(['completedLessons', 'lessonCount', 'isUnlocked'])
+        && entry.completedLessons is int && entry.completedLessons >= 0 && entry.completedLessons <= 50
+        && entry.lessonCount is int && entry.lessonCount >= 0 && entry.lessonCount <= 50
+        && entry.isUnlocked is bool;
+    }
+
+    function isValidCompletedStages(cs) {
+      return cs is map
+        && cs.size() <= 15
+        && cs.keys().hasOnly([
+          'stage1', 'stage2', 'stage3', 'stage4', 'stage5',
+          'stage6', 'stage7', 'stage8', 'stage9', 'stage10',
+          'stage11', 'stage12', 'stage13', 'stage14', 'stage15'
+        ])
+        && (!('stage1' in cs) || isValidStageEntry(cs.stage1))
+        && (!('stage2' in cs) || isValidStageEntry(cs.stage2))
+        && (!('stage3' in cs) || isValidStageEntry(cs.stage3))
+        && (!('stage4' in cs) || isValidStageEntry(cs.stage4))
+        && (!('stage5' in cs) || isValidStageEntry(cs.stage5))
+        && (!('stage6' in cs) || isValidStageEntry(cs.stage6))
+        && (!('stage7' in cs) || isValidStageEntry(cs.stage7))
+        && (!('stage8' in cs) || isValidStageEntry(cs.stage8))
+        && (!('stage9' in cs) || isValidStageEntry(cs.stage9))
+        && (!('stage10' in cs) || isValidStageEntry(cs.stage10))
+        && (!('stage11' in cs) || isValidStageEntry(cs.stage11))
+        && (!('stage12' in cs) || isValidStageEntry(cs.stage12))
+        && (!('stage13' in cs) || isValidStageEntry(cs.stage13))
+        && (!('stage14' in cs) || isValidStageEntry(cs.stage14))
+        && (!('stage15' in cs) || isValidStageEntry(cs.stage15));
+    }
+
+    function playerIdOwnedAfter(uid, pid) {
+      return existsAfter(/databases/$(database)/documents/player_ids/$(pid))
+        && getAfter(/databases/$(database)/documents/player_ids/$(pid)).data.get('uid', '') == uid;
+    }
+
+    // Locks playerId immutable only once the existing value is valid format AND
+    // genuinely reserved by `uid` in player_ids, avoiding deadlocks for legacy or
+    // collided pre-migration documents and short-circuiting invalid path segments.
+    function playerIdImmutableIfSet(uid) {
+      return resource.data.get('playerId', null) == null
+        || !isValidPlayerId(resource.data.get('playerId', null))
+        || !exists(/databases/$(database)/documents/player_ids/$(resource.data.get('playerId', '')))
+        || get(/databases/$(database)/documents/player_ids/$(resource.data.get('playerId', ''))).data.get('uid', '') != uid
+        || request.resource.data.get('playerId', null) == resource.data.get('playerId', null);
+    }
+
+    function isValidUserDoc(uid, d) {
+      return d.keys().hasOnly([
+          'xp', 'streak', 'region', 'currentStageId', 'completedStages',
+          'completedLessons', 'lessonCompleted', 'lessonBestAccuracy',
+          'achievements', 'dailyXpEarned', 'nickname', 'avatarEmoji',
+          'avatarId', 'userLevel', 'playerId', 'lessonCompletionTimestamps',
+          'practiceModesCompleted', 'speedChallengeWins', 'lastInactiveDays',
+          'updatedAt'
+        ])
+        && 'updatedAt' in d && d.updatedAt is timestamp && d.updatedAt == request.time
+        && (!('xp' in d) || (d.xp is int && d.xp >= 0 && d.xp <= 1000000))
+        && (!('streak' in d) || (d.streak is int && d.streak >= 0 && d.streak <= 10000))
+        && (!('region' in d) || isSupportedRegion(d.region))
+        && (!('currentStageId' in d) || (d.currentStageId is string && d.currentStageId.size() >= 1 && d.currentStageId.size() <= 32))
+        && (!('completedStages' in d) || isValidCompletedStages(d.completedStages))
+        && (!('completedLessons' in d) || (d.completedLessons is int && d.completedLessons >= 0 && d.completedLessons <= 500))
+        && (!('lessonCompleted' in d) || (d.lessonCompleted is map && d.lessonCompleted.size() <= 200))
+        && (!('lessonBestAccuracy' in d) || (d.lessonBestAccuracy is map && d.lessonBestAccuracy.size() <= 200))
+        && (!('achievements' in d) || isValidAchievementsList(d.achievements))
+        && (!('dailyXpEarned' in d) || (d.dailyXpEarned is int && d.dailyXpEarned >= 0 && d.dailyXpEarned <= 10000))
+        && (!('nickname' in d) || (d.nickname is string && d.nickname.size() >= 1 && d.nickname.size() <= 32))
+        && (!('avatarEmoji' in d) || (d.avatarEmoji is string && d.avatarEmoji.size() >= 1 && d.avatarEmoji.size() <= 16))
+        && (!('avatarId' in d) || (d.avatarId is string && d.avatarId.size() >= 1 && d.avatarId.size() <= 32))
+        && (!('userLevel' in d) || (d.userLevel is string && d.userLevel in ['Novice', 'Amateur', 'Expert']))
+        && (!('playerId' in d) || d.playerId == null || (isValidPlayerId(d.playerId) && playerIdOwnedAfter(uid, d.playerId)))
+        && (!('lessonCompletionTimestamps' in d) || (d.lessonCompletionTimestamps is list && d.lessonCompletionTimestamps.size() <= 100))
+        && (!('practiceModesCompleted' in d) || isValidPracticeModesList(d.practiceModesCompleted))
+        && (!('speedChallengeWins' in d) || (d.speedChallengeWins is int && d.speedChallengeWins >= 0 && d.speedChallengeWins <= 10000))
+        && (!('lastInactiveDays' in d) || (d.lastInactiveDays is int && d.lastInactiveDays >= 0 && d.lastInactiveDays <= 10000));
+    }
+
+    function isValidPublicProfile(uid, d) {
+      return d.keys().hasAll([
+          'uid', 'nickname', 'avatarEmoji', 'avatarId',
+          'xp', 'streak', 'region', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'uid', 'nickname', 'avatarEmoji', 'avatarId',
+          'xp', 'streak', 'region', 'playerId', 'updatedAt'
+        ])
+        && d.uid == uid
+        && d.uid == request.auth.uid
+        && d.nickname is string && d.nickname.size() >= 1 && d.nickname.size() <= 32
+        && d.avatarEmoji is string && d.avatarEmoji.size() >= 1 && d.avatarEmoji.size() <= 16
+        && d.avatarId is string && d.avatarId.size() >= 1 && d.avatarId.size() <= 32
+        && d.xp is int && d.xp >= 0 && d.xp <= 1000000
+        && d.streak is int && d.streak >= 0 && d.streak <= 10000
+        && isSupportedRegion(d.region)
+        && (!('playerId' in d) || d.playerId == null || (isValidPlayerId(d.playerId) && playerIdOwnedAfter(uid, d.playerId)))
+        && d.updatedAt is timestamp && d.updatedAt == request.time;
+    }
+
+    function isValidFriendAcceptance(uid, friendUid, data) {
+      return isAuthenticated()
+        && uid != friendUid
+        && data.keys().hasAll(['friendUid', 'requestId', 'addedAt'])
+        && data.keys().hasOnly(['friendUid', 'requestId', 'addedAt'])
+        && data.friendUid == friendUid
+        && data.addedAt is timestamp && data.addedAt == request.time
+        && isValidFriendRequestRefId(data.requestId)
+        && exists(/databases/$(database)/documents/friend_requests/$(data.requestId))
+        && existsAfter(/databases/$(database)/documents/friend_requests/$(data.requestId))
+        && get(/databases/$(database)/documents/friend_requests/$(data.requestId)).data.get('status', '') == 'pending'
+        && getAfter(/databases/$(database)/documents/friend_requests/$(data.requestId)).data.get('status', '') == 'accepted'
+        && (
+          (request.auth.uid == friendUid
+            && get(/databases/$(database)/documents/friend_requests/$(data.requestId)).data.get('from', '') == uid
+            && get(/databases/$(database)/documents/friend_requests/$(data.requestId)).data.get('to', '') == friendUid)
+          ||
+          (request.auth.uid == uid
+            && get(/databases/$(database)/documents/friend_requests/$(data.requestId)).data.get('from', '') == friendUid
+            && get(/databases/$(database)/documents/friend_requests/$(data.requestId)).data.get('to', '') == uid)
         );
+    }
+
+    // 1. Private owner-only user document
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) && isValidUserDoc(uid, request.resource.data);
+      allow update: if isOwner(uid)
+        && isValidUserDoc(uid, request.resource.data)
+        && playerIdImmutableIfSet(uid);
+      allow delete: if isOwner(uid);
+
+      // Mutual friends subcollection
+      match /friends/{friendUid} {
+        allow get, delete: if isOwner(uid);
+        allow list: if isOwner(uid) && request.query.limit <= 100;
+        allow create, update: if isValidFriendAcceptance(uid, friendUid, request.resource.data);
+      }
+
+      // Legacy app/progress subcollection (client access denied)
+      match /app/{docId} {
+        allow read, write: if false;
       }
     }
 
+    // 2. Public non-PII profile for leaderboards & friend lookup
+    match /public_profiles/{uid} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && request.query.limit <= 50;
+      allow create: if isOwner(uid) && isValidPublicProfile(uid, request.resource.data);
+      allow update: if isOwner(uid)
+        && isValidPublicProfile(uid, request.resource.data)
+        && areImmutableFieldsUnchanged(['uid'])
+        && playerIdImmutableIfSet(uid);
+      allow delete: if isOwner(uid)
+        && (!isValidPlayerId(resource.data.get('playerId', null))
+          || !existsAfter(/databases/$(database)/documents/player_ids/$(resource.data.get('playerId', '')))
+          || getAfter(/databases/$(database)/documents/player_ids/$(resource.data.get('playerId', ''))).data.get('uid', '') != uid);
+    }
+
+    // 3. Unique playerId reservation (prevents hijacking and squatting)
+    match /player_ids/{playerId} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isAuthenticated()
+        && isValidPlayerId(playerId)
+        && request.resource.data.keys().hasAll(['uid', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/public_profiles/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/public_profiles/$(request.auth.uid)).data.get('playerId', null) == playerId;
+      allow update: if false;
+      allow delete: if isAuthenticated()
+        && resource.data.uid == request.auth.uid
+        && !existsAfter(/databases/$(database)/documents/public_profiles/$(request.auth.uid));
+    }
+
+    // 4. Friend requests (deterministic '{from}_{to}' ID + reciprocal acceptance atomicity)
     match /friend_requests/{requestId} {
-      allow create: if request.auth != null
+      allow get: if isAuthenticated()
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow list: if isAuthenticated()
+        && request.query.limit <= 50
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create: if isAuthenticated()
+        && isValidFriendRequestCreateId(requestId)
+        && request.resource.data.keys().hasAll(['from', 'to', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['from', 'to', 'status', 'createdAt'])
         && request.resource.data.from == request.auth.uid
         && request.resource.data.to is string
+        && request.resource.data.to.size() >= 1
+        && request.resource.data.to.size() <= 128
         && request.resource.data.to != request.auth.uid
-        && request.resource.data.status == 'pending';
-      allow read: if request.auth != null
-        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
-      allow update: if request.auth != null
+        && requestId == request.auth.uid + '_' + request.resource.data.to
+        && exists(/databases/$(database)/documents/public_profiles/$(request.resource.data.to))
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAuthenticated()
         && resource.data.to == request.auth.uid
         && resource.data.status == 'pending'
-        && request.resource.data.from == resource.data.from
-        && request.resource.data.to == resource.data.to
-        && request.resource.data.status in ['accepted', 'rejected'];
-      allow delete: if request.auth != null
-        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && 'status' in request.resource.data
+        && (
+          request.resource.data.status == 'rejected'
+          || (
+            request.resource.data.status == 'accepted'
+            && existsAfter(/databases/$(database)/documents/users/$(resource.data.from)/friends/$(resource.data.to))
+            && getAfter(/databases/$(database)/documents/users/$(resource.data.from)/friends/$(resource.data.to)).data.get('requestId', '') == requestId
+            && existsAfter(/databases/$(database)/documents/users/$(resource.data.to)/friends/$(resource.data.from))
+            && getAfter(/databases/$(database)/documents/users/$(resource.data.to)/friends/$(resource.data.from)).data.get('requestId', '') == requestId
+          )
+        );
+      allow delete: if isAuthenticated()
+        && resource.data.from == request.auth.uid
+        && resource.data.status == 'pending';
+    }
+
+    // 5. Server-only OTP records (client access explicitly denied)
+    match /email_otps/{email} {
+      allow read, write: if false;
+    }
+
+    // 6. Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

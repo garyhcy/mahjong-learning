@@ -258,6 +258,23 @@ class SocialScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
+        if (FirebaseAuth.instance.currentUser == null)
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF5F5F5),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(
+              child: Text(
+                AppI18n.t('social.leaderboardUnavailable'),
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                    fontSize: 13, color: const Color(0xFF9E9E9E)),
+              ),
+            ),
+          )
+        else
         StreamBuilder<QuerySnapshot>(
           stream: FirebaseService.getLeaderboard(),
           builder: (context, snapshot) {
@@ -316,19 +333,15 @@ class SocialScreen extends StatelessWidget {
                 final doc = entry.value;
                 final data = doc.data() as Map<String, dynamic>;
                 final xp = (data['xp'] as num?)?.toInt() ?? 0;
-                final email = (data['email'] as String?) ?? '';
                 final nickname = (data['nickname'] as String?) ?? '';
                 final avatarEmoji = (data['avatarEmoji'] as String?) ?? '🐼';
                 final uid = doc.id;
                 final isCurrentUser = uid == currentUid;
 
-                // Display name: nickname > email prefix > "Player"
-                String displayName = AppI18n.t('social.player');
-                if (nickname.isNotEmpty) {
-                  displayName = nickname;
-                } else if (email.isNotEmpty) {
-                  displayName = email.split('@').first;
-                }
+                // Display name: nickname > "Player" (never expose email PII)
+                final displayName = nickname.isNotEmpty
+                    ? nickname
+                    : AppI18n.t('social.player');
                 final prefix =
                     avatarEmoji.isNotEmpty ? '$avatarEmoji ' : '';
                 final fullName = '$prefix$displayName${isCurrentUser ? ' (${AppI18n.t('social.you')})' : ''}';
