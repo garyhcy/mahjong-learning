@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -239,6 +240,7 @@ class HomeScreen extends StatelessWidget {
                                         'assets/images/crown.png',
                                         width: 13,
                                         height: 13,
+                                        cacheWidth: 40,
                                         fit: BoxFit.contain,
                                         filterQuality: FilterQuality.medium,
                                       ),
@@ -546,136 +548,156 @@ class _StickyTopHud extends StatelessWidget {
   Widget build(BuildContext context) {
     final rank = _rankLabel(game.xp);
     final isMaster = game.xp >= 2500;
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+    final logoCacheW = (34 * dpr).round().clamp(48, 128);
 
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          decoration: BoxDecoration(
-            color: LudiColors.ivoryTop.withAlpha(232),
-            border: const Border(
-              bottom: BorderSide(color: LudiColors.warmBorder, width: 1),
-            ),
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final showRank = constraints.maxWidth >= 340;
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: LudiColors.ivoryElevated,
-                                  border: Border.all(
-                                    color: LudiColors.jade,
-                                    width: 2,
-                                  ),
-                                  boxShadow: LudiShadows.soft,
-                                ),
-                                child: ClipOval(
-                                  child: Image.asset(
-                                    'assets/images/logo.png',
-                                    width: 34,
-                                    height: 34,
-                                    fit: BoxFit.cover,
-                                    filterQuality: FilterQuality.medium,
-                                  ),
-                                ),
+    final hudBar = Container(
+      decoration: BoxDecoration(
+        color: kIsWeb
+            ? LudiColors.ivoryTop.withAlpha(248)
+            : LudiColors.ivoryTop.withAlpha(232),
+        border: const Border(
+          bottom: BorderSide(color: LudiColors.warmBorder, width: 1),
+        ),
+        boxShadow: kIsWeb
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF1F2B24).withAlpha(8),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final showRank = constraints.maxWidth >= 340;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: LudiColors.ivoryElevated,
+                              border: Border.all(
+                                color: LudiColors.jade,
+                                width: 2,
                               ),
-                              if (showRank) ...[
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 4.5,
-                                    ),
-                                    decoration: BoxDecoration(
+                              boxShadow: LudiShadows.soft,
+                            ),
+                            child: ClipOval(
+                              child: Image.asset(
+                                'assets/images/logo.png',
+                                width: 34,
+                                height: 34,
+                                cacheWidth: logoCacheW,
+                                fit: BoxFit.cover,
+                                filterQuality: FilterQuality.medium,
+                              ),
+                            ),
+                          ),
+                          if (showRank) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isMaster
+                                      ? LudiColors.goldTint
+                                      : LudiColors.jadeTint,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: isMaster
+                                        ? LudiColors.goldBorder
+                                        : LudiColors.jadeBorder,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      isMaster
+                                          ? Icons.workspace_premium_rounded
+                                          : Icons.spa_rounded,
+                                      size: 13,
                                       color: isMaster
-                                          ? LudiColors.goldTint
-                                          : LudiColors.jadeTint,
-                                      borderRadius: BorderRadius.circular(18),
-                                      border: Border.all(
-                                        color: isMaster
-                                            ? LudiColors.goldBorder
-                                            : LudiColors.jadeBorder,
-                                        width: 1,
-                                      ),
+                                          ? LudiColors.goldText
+                                          : LudiColors.jade,
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          isMaster
-                                              ? Icons.workspace_premium_rounded
-                                              : Icons.spa_rounded,
-                                          size: 13,
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        rank,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: ludiFont(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
                                           color: isMaster
                                               ? LudiColors.goldText
-                                              : LudiColors.jade,
+                                              : LudiColors.jadeDeep,
                                         ),
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          child: Text(
-                                            rank,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: ludiFont(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: isMaster
-                                                  ? LudiColors.goldText
-                                                  : LudiColors.jadeDeep,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        _HudStatPill(
-                          icon: Icons.local_fire_department_rounded,
-                          value: '${game.streak}',
-                          iconColor: LudiColors.ember,
-                          iconBg: LudiColors.emberTint,
-                        ),
-                        const SizedBox(width: 6),
-                        _HudStatPill(
-                          icon: Icons.bolt_rounded,
-                          value: '${game.xp}',
-                          iconColor: LudiColors.gold,
-                          iconBg: LudiColors.goldTint,
-                        ),
-                        const SizedBox(width: 6),
-                        if (game.isPremium)
-                          const _ProInfinityBadge()
-                        else
-                          _HeartsHudPill(hearts: game.hearts),
-                      ],
-                    );
-                  },
-                ),
-              ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    _HudStatPill(
+                      icon: Icons.local_fire_department_rounded,
+                      value: '${game.streak}',
+                      iconColor: LudiColors.ember,
+                      iconBg: LudiColors.emberTint,
+                    ),
+                    const SizedBox(width: 6),
+                    _HudStatPill(
+                      icon: Icons.bolt_rounded,
+                      value: '${game.xp}',
+                      iconColor: LudiColors.gold,
+                      iconBg: LudiColors.goldTint,
+                    ),
+                    const SizedBox(width: 6),
+                    if (game.isPremium)
+                      const _ProInfinityBadge()
+                    else
+                      _HeartsHudPill(hearts: game.hearts),
+                  ],
+                );
+              },
             ),
           ),
         ),
       ),
+    );
+
+    return RepaintBoundary(
+      child: kIsWeb
+          ? hudBar
+          : ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: hudBar,
+              ),
+            ),
     );
   }
 }
@@ -794,6 +816,11 @@ class _HeartsHudPillState extends State<_HeartsHudPill>
     duration: const Duration(milliseconds: 1100),
   );
 
+  late final Animation<double> _heartScale = Tween<double>(
+    begin: 1.0,
+    end: 1.14,
+  ).animate(CurvedAnimation(parent: _alertPulse, curve: Curves.easeInOutSine));
+
   bool get _isLow => widget.hearts <= 1;
 
   void _syncPulse() {
@@ -832,57 +859,47 @@ class _HeartsHudPillState extends State<_HeartsHudPill>
 
   @override
   Widget build(BuildContext context) {
+    final heartBadge = Container(
+      width: 22,
+      height: 22,
+      decoration: const BoxDecoration(
+        color: LudiColors.coralTint,
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(
+        Icons.favorite_rounded,
+        color: LudiColors.coral,
+        size: 14,
+      ),
+    );
+
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _alertPulse,
-        builder: (context, child) {
-          final t = _isLow ? _alertPulse.value : 0.0;
-          return Container(
-            padding: const EdgeInsets.fromLTRB(5, 4, 9, 4),
-            decoration: BoxDecoration(
-              color: _isLow
-                  ? Color.lerp(
-                      LudiColors.ivoryElevated,
-                      LudiColors.coralTint,
-                      0.4 + t * 0.5,
-                    )
-                  : LudiColors.ivoryElevated,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: _isLow ? LudiColors.coral : LudiColors.warmBorder,
-                width: _isLow ? 1.4 : 1.15,
-              ),
-              boxShadow: _isLow
-                  ? [
-                      BoxShadow(
-                        color: LudiColors.coral.withAlpha(
-                          (36 + t * 68).round(),
-                        ),
-                        blurRadius: 8 + t * 5,
-                        spreadRadius: t * 1.2,
-                      ),
-                    ]
-                  : LudiShadows.soft,
-            ),
-            child: child,
-          );
-        },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(5, 4, 9, 4),
+        decoration: BoxDecoration(
+          color: _isLow ? LudiColors.coralTint : LudiColors.ivoryElevated,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: _isLow ? LudiColors.coral : LudiColors.warmBorder,
+            width: _isLow ? 1.4 : 1.15,
+          ),
+          boxShadow: _isLow
+              ? [
+                  BoxShadow(
+                    color: LudiColors.coral.withAlpha(65),
+                    blurRadius: 9,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : LudiShadows.soft,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: const BoxDecoration(
-                color: LudiColors.coralTint,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.favorite_rounded,
-                color: LudiColors.coral,
-                size: 14,
-              ),
-            ),
+            if (_isLow)
+              ScaleTransition(scale: _heartScale, child: heartBadge)
+            else
+              heartBadge,
             const SizedBox(width: 4),
             Text(
               '${widget.hearts}',

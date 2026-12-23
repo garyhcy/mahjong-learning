@@ -50,6 +50,8 @@ class MahjongTile extends StatelessWidget {
     final tileWidth = effectiveSize;
     final tileHeight = effectiveSize * 4 / 3;
     final isMicro = effectiveSize < 24;
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+    final decodedWidth = (tileWidth * dpr).round().clamp(32, 256);
 
     final outerRadius = (effectiveSize * 0.145).clamp(3.0, 9.5);
     final innerRadius = (outerRadius - 1.2).clamp(2.2, 8.2);
@@ -164,6 +166,7 @@ class MahjongTile extends StatelessWidget {
                     padding: EdgeInsets.all(faceInset),
                     child: Image.asset(
                       'assets/tiles/$tileId.png',
+                      cacheWidth: decodedWidth,
                       fit: BoxFit.contain,
                       gaplessPlayback: true,
                       filterQuality: FilterQuality.medium,

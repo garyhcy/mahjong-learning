@@ -850,6 +850,7 @@ class CommunityScreen extends StatelessWidget {
               'assets/images/crown.png',
               width: 24,
               height: 24,
+              cacheWidth: 64,
               fit: BoxFit.contain,
               filterQuality: FilterQuality.medium,
             ),

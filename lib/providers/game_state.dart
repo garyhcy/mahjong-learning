@@ -19,11 +19,34 @@ class GameState extends ChangeNotifier with FriendsMixin {
     : _storage = storage ?? ProgressStorage(),
       _cloudSyncService = cloudSyncService ?? CloudSyncService();
 
+  static final Map<String, Lesson> _lessonsById =
+      Map<String, Lesson>.unmodifiable({
+        for (final lesson in allLessonsData) lesson.id: lesson,
+      });
+
+  static final Map<String, List<Lesson>> _lessonsByStage =
+      _buildLessonsByStage();
+
+  static Map<String, List<Lesson>> _buildLessonsByStage() {
+    final grouped = <String, List<Lesson>>{};
+    for (final lesson in allLessonsData) {
+      (grouped[lesson.stageId] ??= <Lesson>[]).add(lesson);
+    }
+    return Map<String, List<Lesson>>.unmodifiable({
+      for (final entry in grouped.entries)
+        entry.key: List<Lesson>.unmodifiable(entry.value),
+    });
+  }
+
+  static final RegExp _validPlayerIdPattern = RegExp(r'^LD\d{4}$');
+
   final ProgressStorage _storage;
   final CloudSyncService _cloudSyncService;
 
   Timer? _cloudSyncTimer;
   bool _cloudSyncActive = false;
+  Future<void>? _activePersistFuture;
+  bool _persistPending = false;
 
   int _xp = 0;
   int _streak = 0;
@@ -51,6 +74,10 @@ class GameState extends ChangeNotifier with FriendsMixin {
         ),
       )
       .toList();
+
+  late final Map<String, LearningStage> _stagesById = {
+    for (final s in _stages) s.id: s,
+  };
 
   int _currentQuestionIndex = 0;
   int _correctAnswers = 0;
@@ -145,10 +172,8 @@ class GameState extends ChangeNotifier with FriendsMixin {
   /// Weighted stage accuracy (0-100). Weights = number of questions per lesson.
   /// Only completed lessons contribute.
   int getStageAccuracy(String stageId) {
-    final stageLessons = allLessonsData
-        .where((l) => l.stageId == stageId)
-        .toList();
-    if (stageLessons.isEmpty) return 0;
+    final stageLessons = _lessonsByStage[stageId];
+    if (stageLessons == null || stageLessons.isEmpty) return 0;
     int totalWeight = 0;
     int weightedSum = 0;
     for (final l in stageLessons) {
@@ -209,12 +234,9 @@ class GameState extends ChangeNotifier with FriendsMixin {
   Map<int, bool> get reviewResults => Map.unmodifiable(_reviewResults);
 
   Lesson? get currentLesson {
-    if (_currentLessonId == null) return null;
-    try {
-      return allLessonsData.firstWhere((l) => l.id == _currentLessonId);
-    } catch (_) {
-      return null;
-    }
+    final id = _currentLessonId;
+    if (id == null) return null;
+    return _lessonsById[id];
   }
 
   /// Elapsed time of current lesson (seconds), for completion screen.
@@ -270,14 +292,23 @@ class GameState extends ChangeNotifier with FriendsMixin {
 
   // ── Persistence ──
 
-  Future<void> loadFromStorage() async {
-    final SavedProgress saved = await _storage.load();
+  Future<void> loadFromStorage({SharedPreferences? prefs}) async {
+    // Load local snapshot and reuse a single SharedPreferences handle so boot
+    // never performs redundant getInstance() round-trips.
+    final savedFuture = _storage.load();
+    final SharedPreferences resolvedPrefs =
+        prefs ?? await SharedPreferences.getInstance();
+    final SavedProgress saved = await savedFuture;
 
     // Login is mandatory (no guest mode); never sign in anonymously before
     // AuthGate mounts. Cloud sync runs via FirebaseService on users/{uid}.
-    _cloudEnabled = await _cloudSyncService.isAvailable();
+    // Defer availability check off the local boot critical path.
+    unawaited(_refreshCloudAvailability());
+
+    var needsPersist = false;
     _xp = saved.xp;
     _hearts = saved.hearts.clamp(0, maxHearts);
+    if (_hearts != saved.hearts) needsPersist = true;
     _isPremium = saved.isPremium;
     _lastHeartLossAt = saved.lastHeartLossAt == null
         ? null
@@ -323,60 +354,78 @@ class GameState extends ChangeNotifier with FriendsMixin {
     }
 
     _streak = _resolveStreak(saved.streak, saved.lastLessonDate);
+    if (_streak != saved.streak) needsPersist = true;
 
-    // ── Player ID: load from storage, regenerate if legacy format ──
-    _playerId = await ProgressStorage.getPlayerId();
+    // ── Player ID: read directly from resolvedPrefs, regenerate if legacy ──
+    _playerId = resolvedPrefs.getString('progress_player_id');
     final isPlayerIdValid =
-        _playerId != null && RegExp(r'^LD\d{4}$').hasMatch(_playerId!);
+        _playerId != null && _validPlayerIdPattern.hasMatch(_playerId!);
     if (!isPlayerIdValid) {
       _playerId = FirebaseService.generatePlayerId();
-      await ProgressStorage.savePlayerId(_playerId!);
+      unawaited(resolvedPrefs.setString('progress_player_id', _playerId!));
     }
-    if (_isPremium) {
-      _hearts = maxHearts;
-      _lastHeartLossAt = null;
-    } else {
-      _applyDailyHeartRefill();
-    }
-    _resetDailyTasksIfNeeded();
 
-    final prefs = await SharedPreferences.getInstance();
-    _placementDone = prefs.getBool('placement_done') ?? false;
-    _placementStartStage = prefs.getInt('placement_start_stage') ?? 0;
+    if (_isPremium) {
+      if (_hearts != maxHearts || _lastHeartLossAt != null) {
+        _hearts = maxHearts;
+        _lastHeartLossAt = null;
+        needsPersist = true;
+      }
+    } else if (_applyDailyHeartRefill()) {
+      needsPersist = true;
+    }
+    if (_resetDailyTasksIfNeeded()) {
+      needsPersist = true;
+    }
+
+    _placementDone = resolvedPrefs.getBool('placement_done') ?? false;
+    _placementStartStage = resolvedPrefs.getInt('placement_start_stage') ?? 0;
     // Migration: anyone who already made progress never sees placement.
     if (!_placementDone &&
         (_lessonCompleted.isNotEmpty || _xp > 0 || _placementStartStage > 0)) {
       _placementDone = true;
       _placementStartStage = 0;
-      await prefs.setBool('placement_done', true);
+      unawaited(resolvedPrefs.setBool('placement_done', true));
     }
 
     _syncStageProgress();
     _updateStageUnlocks();
     _isLoaded = true;
-    _persist();
+    // Only write back to SharedPreferences if boot actually migrated/reset state
+    // (avoids 22 redundant localStorage writes + JSON encodes on every launch).
+    if (needsPersist) {
+      unawaited(_persist());
+    }
     notifyListeners();
+  }
+
+  Future<void> _refreshCloudAvailability() async {
+    final available = await _cloudSyncService.isAvailable();
+    if (_cloudEnabled != available) {
+      _cloudEnabled = available;
+      notifyListeners();
+    }
   }
 
   /// Refills hearts if the calendar day has advanced since the last heart loss.
   void refreshDailyHearts() {
     if (_isPremium) return;
-    final before = _hearts;
-    _applyDailyHeartRefill();
-    if (_hearts != before) {
+    if (_applyDailyHeartRefill()) {
       _persist();
       notifyListeners();
     }
   }
 
-  void _applyDailyHeartRefill() {
-    if (_hearts >= maxHearts || _lastHeartLossAt == null) return;
+  bool _applyDailyHeartRefill() {
+    if (_hearts >= maxHearts || _lastHeartLossAt == null) return false;
     final today = _dateOnlyDate(DateTime.now());
     final lostDay = _dateOnlyDate(_lastHeartLossAt!);
     if (today.isAfter(lostDay)) {
       _hearts = maxHearts;
       _lastHeartLossAt = null;
+      return true;
     }
+    return false;
   }
 
   int _resolveStreak(int savedStreak, String? lastLessonDate) {
@@ -393,7 +442,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
 
   // ── Daily task helpers ──
 
-  void _resetDailyTasksIfNeeded() {
+  bool _resetDailyTasksIfNeeded() {
     final today = _dateKey(DateTime.now());
     if (_lastActiveDate != today) {
       _dailyTasks.clear();
@@ -401,7 +450,9 @@ class GameState extends ChangeNotifier with FriendsMixin {
       _lessonCompletedToday = 0;
       _consecutiveCorrect = 0;
       _lastActiveDate = today;
+      return true;
     }
+    return false;
   }
 
   void _checkAndUpdateDailyTasks() {
@@ -616,10 +667,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
         return false;
       }
     }
-    final lesson = allLessonsData.firstWhere(
-      (l) => l.id == lessonId,
-      orElse: () => allLessonsData.first,
-    );
+    final lesson = _lessonsById[lessonId] ?? allLessonsData.first;
     _currentLessonId = lesson.id;
     _lastLessonId = lesson.id;
     _dialogue = List.from(lesson.localizedDialogues);
@@ -892,7 +940,11 @@ class GameState extends ChangeNotifier with FriendsMixin {
 
   void _syncStageProgress() {
     for (final stage in _stages) {
-      final stageLessons = allLessonsData.where((l) => l.stageId == stage.id);
+      final stageLessons = _lessonsByStage[stage.id];
+      if (stageLessons == null) {
+        stage.completedLessons = 0;
+        continue;
+      }
       int completed = 0;
       for (final sl in stageLessons) {
         if (_lessonCompleted[sl.id] == true) completed++;
@@ -918,44 +970,28 @@ class GameState extends ChangeNotifier with FriendsMixin {
   }
 
   bool _isStageCompleted(LearningStage stage) {
-    final stageLessons = allLessonsData
-        .where((l) => l.stageId == stage.id)
-        .toList();
-    if (stageLessons.isEmpty) return false;
+    final stageLessons = _lessonsByStage[stage.id];
+    if (stageLessons == null || stageLessons.isEmpty) return false;
     return stageLessons.every((l) => _lessonCompleted[l.id] == true);
   }
 
   bool isLessonUnlocked(String lessonId) {
-    final lesson = allLessonsData.firstWhere(
-      (l) => l.id == lessonId,
-      orElse: () => allLessonsData.first,
-    );
-    final stage = _stages.firstWhere(
-      (s) => s.id == lesson.stageId,
-      orElse: () => _stages.first,
-    );
+    final lesson = _lessonsById[lessonId] ?? allLessonsData.first;
+    final stage = _stagesById[lesson.stageId] ?? _stages.first;
     if (!stage.isUnlocked) return false;
 
     if (_lessonCompleted[lessonId] == true) return true;
 
-    final stageLessons = allLessonsData
-        .where((l) => l.stageId == lesson.stageId)
-        .toList();
+    final stageLessons = _lessonsByStage[lesson.stageId] ?? const <Lesson>[];
     final idx = stageLessons.indexWhere((l) => l.id == lessonId);
-    if (idx == 0) return true;
+    if (idx <= 0) return idx == 0;
     final prevLessonId = stageLessons[idx - 1].id;
     return _lessonCompleted[prevLessonId] == true;
   }
 
   String getUnlockConditionText(String lessonId) {
-    final lesson = allLessonsData.firstWhere(
-      (l) => l.id == lessonId,
-      orElse: () => allLessonsData.first,
-    );
-    final stage = _stages.firstWhere(
-      (s) => s.id == lesson.stageId,
-      orElse: () => _stages.first,
-    );
+    final lesson = _lessonsById[lessonId] ?? allLessonsData.first;
+    final stage = _stagesById[lesson.stageId] ?? _stages.first;
     if (!stage.isUnlocked) {
       final stageIdx = _stages.indexWhere((s) => s.id == stage.id);
       if (stageIdx > 0) {
@@ -963,9 +999,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
       }
       return 'Locked';
     }
-    final stageLessons = allLessonsData
-        .where((l) => l.stageId == lesson.stageId)
-        .toList();
+    final stageLessons = _lessonsByStage[lesson.stageId] ?? const <Lesson>[];
     final idx = stageLessons.indexWhere((l) => l.id == lessonId);
     if (idx > 0) {
       return 'Complete "${stageLessons[idx - 1].title}" first';
@@ -1103,9 +1137,9 @@ class GameState extends ChangeNotifier with FriendsMixin {
     }
 
     final currentStage = _stages[stageNum - 1];
-    final stageLessons = allLessonsData
-        .where((l) => l.stageId == currentStage.id)
-        .toList();
+    final stageLessons = List<Lesson>.from(
+      _lessonsByStage[currentStage.id] ?? const <Lesson>[],
+    );
     stageLessons.sort((a, b) => a.id.compareTo(b.id));
 
     final idx = stageLessons.indexWhere((l) => l.id == _currentLessonId);
@@ -1117,9 +1151,9 @@ class GameState extends ChangeNotifier with FriendsMixin {
     if (stageNum < _stages.length) {
       final nextStage = _stages[stageNum];
       if (nextStage.isUnlocked) {
-        final nextStageLessons = allLessonsData
-            .where((l) => l.stageId == nextStage.id)
-            .toList();
+        final nextStageLessons = List<Lesson>.from(
+          _lessonsByStage[nextStage.id] ?? const <Lesson>[],
+        );
         nextStageLessons.sort((a, b) => a.id.compareTo(b.id));
         if (nextStageLessons.isNotEmpty) return nextStageLessons.first.id;
       }
@@ -1158,10 +1192,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _reviewQuestions = [];
     _reviewSources.clear();
     for (final wa in _wrongAnswers) {
-      final lesson = allLessonsData.firstWhere(
-        (l) => l.id == wa.lessonId,
-        orElse: () => allLessonsData.first,
-      );
+      final lesson = _lessonsById[wa.lessonId] ?? allLessonsData.first;
       if (wa.questionIndex >= 0 &&
           wa.questionIndex < lesson.localizedQuestions.length) {
         final q = lesson.localizedQuestions[wa.questionIndex];
@@ -1375,9 +1406,10 @@ class GameState extends ChangeNotifier with FriendsMixin {
             if (entry is Map<String, dynamic>) {
               final cloudComp =
                   (entry['completedLessons'] as num?)?.toInt() ?? 0;
-              final stageLessons = allLessonsData
-                  .where((l) => l.stageId == stage.id)
-                  .take(cloudComp);
+              final stageLessons =
+                  (_lessonsByStage[stage.id] ?? const <Lesson>[]).take(
+                    cloudComp,
+                  );
               for (final lesson in stageLessons) {
                 _lessonCompleted[lesson.id] = true;
               }
@@ -1438,9 +1470,9 @@ class GameState extends ChangeNotifier with FriendsMixin {
       // Firestore immutability rules).
       final cloudPlayerId = data['playerId'] as String?;
       final isCloudValid =
-          cloudPlayerId != null && RegExp(r'^LD\d{4}$').hasMatch(cloudPlayerId);
+          cloudPlayerId != null && _validPlayerIdPattern.hasMatch(cloudPlayerId);
       final isLocalValid =
-          _playerId != null && RegExp(r'^LD\d{4}$').hasMatch(_playerId!);
+          _playerId != null && _validPlayerIdPattern.hasMatch(_playerId!);
       if (isCloudValid) {
         if (_playerId != cloudPlayerId) {
           _playerId = cloudPlayerId;
@@ -1463,6 +1495,9 @@ class GameState extends ChangeNotifier with FriendsMixin {
   /// Call after user signs in to pull cloud progress.
   void loadCloudProgress() {
     _cloudSyncActive = true;
+    if (!_cloudEnabled) {
+      _cloudEnabled = true;
+    }
     _loadFromCloud();
   }
 
@@ -1519,40 +1554,58 @@ class GameState extends ChangeNotifier with FriendsMixin {
 
   // ── Persist override ──
 
-  Future<void> _persist() async {
-    if (!_isLoaded) return;
+  Future<void> _persist() {
+    if (!_isLoaded) return Future<void>.value();
+    if (_activePersistFuture != null) {
+      _persistPending = true;
+      return _activePersistFuture!;
+    }
+    final future = _runPersistLoop();
+    _activePersistFuture = future;
+    return future;
+  }
 
-    final lessonCompletedSnapshot = Map<String, bool>.from(_lessonCompleted);
-    final lastHeartLossAtIso = _lastHeartLossAt?.toIso8601String();
-    final wrongAnswersJsonList = _wrongAnswers
-        .map((wa) => jsonEncode(wa.toJson()))
-        .toList();
+  Future<void> _runPersistLoop() async {
+    try {
+      do {
+        _persistPending = false;
+        final lessonCompletedSnapshot = Map<String, bool>.from(
+          _lessonCompleted,
+        );
+        final lastHeartLossAtIso = _lastHeartLossAt?.toIso8601String();
+        final wrongAnswersJsonList = _wrongAnswers
+            .map((wa) => jsonEncode(wa.toJson()))
+            .toList();
 
-    await _storage.save(
-      xp: _xp,
-      streak: _streak,
-      hearts: _hearts,
-      isPremium: _isPremium,
-      lastHeartLossAt: lastHeartLossAtIso,
-      lastLessonDate: _lastLessonDate,
-      hasSeenOnboarding: _hasSeenOnboarding,
-      lessonCompleted: lessonCompletedSnapshot,
-      lessonBestAccuracy: Map<String, int>.from(_lessonBestAccuracy),
-      lastLessonId: _lastLessonId,
-      nickname: _nickname,
-      avatarEmoji: _avatarEmoji,
-      avatarId: _avatarId,
-      unlockedAchievements: _unlockedAchievements,
-      dailyTasks: _dailyTasks,
-      lastActiveDate: _lastActiveDate,
-      consecutiveCorrect: _consecutiveCorrect,
-      dailyXpEarned: _dailyXpEarned,
-      wrongAnswersJsonList: wrongAnswersJsonList,
-      lessonCompletionTimestamps: _lessonCompletionTimestamps,
-      practiceModesCompleted: _practiceModesCompleted,
-      speedChallengeWins: _speedChallengeWins,
-      lastInactiveDays: _lastInactiveDays,
-    );
+        await _storage.save(
+          xp: _xp,
+          streak: _streak,
+          hearts: _hearts,
+          isPremium: _isPremium,
+          lastHeartLossAt: lastHeartLossAtIso,
+          lastLessonDate: _lastLessonDate,
+          hasSeenOnboarding: _hasSeenOnboarding,
+          lessonCompleted: lessonCompletedSnapshot,
+          lessonBestAccuracy: Map<String, int>.from(_lessonBestAccuracy),
+          lastLessonId: _lastLessonId,
+          nickname: _nickname,
+          avatarEmoji: _avatarEmoji,
+          avatarId: _avatarId,
+          unlockedAchievements: _unlockedAchievements,
+          dailyTasks: _dailyTasks,
+          lastActiveDate: _lastActiveDate,
+          consecutiveCorrect: _consecutiveCorrect,
+          dailyXpEarned: _dailyXpEarned,
+          wrongAnswersJsonList: wrongAnswersJsonList,
+          lessonCompletionTimestamps: _lessonCompletionTimestamps,
+          practiceModesCompleted: _practiceModesCompleted,
+          speedChallengeWins: _speedChallengeWins,
+          lastInactiveDays: _lastInactiveDays,
+        );
+      } while (_persistPending);
+    } finally {
+      _activePersistFuture = null;
+    }
 
     // Trigger debounced sync to Firebase users/{uid} & public_profiles/{uid}.
     _scheduleCloudSync();
@@ -1575,7 +1628,7 @@ class GameState extends ChangeNotifier with FriendsMixin {
   Future<void> loadPlayerId() async {
     _playerId = await ProgressStorage.getPlayerId();
     // Migrate legacy player IDs: regenerate if not matching LD + 4 digits
-    if (_playerId != null && !RegExp(r'^LD\d{4}$').hasMatch(_playerId!)) {
+    if (_playerId != null && !_validPlayerIdPattern.hasMatch(_playerId!)) {
       _playerId = FirebaseService.generatePlayerId();
       await ProgressStorage.savePlayerId(_playerId!);
     }

@@ -46,7 +46,7 @@ class MascotWidget extends StatefulWidget {
 class _MascotWidgetState extends State<MascotWidget>
     with SingleTickerProviderStateMixin {
   late final AnimationController _breathController;
-  late final Animation<double> _breathAnim;
+  late final Animation<double> _breathScale;
 
   @override
   void initState() {
@@ -55,9 +55,8 @@ class _MascotWidgetState extends State<MascotWidget>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     );
-    _breathAnim = CurvedAnimation(
-      parent: _breathController,
-      curve: Curves.easeInOutSine,
+    _breathScale = Tween<double>(begin: 1.0, end: 1.02).animate(
+      CurvedAnimation(parent: _breathController, curve: Curves.easeInOutSine),
     );
   }
 
@@ -89,11 +88,14 @@ class _MascotWidgetState extends State<MascotWidget>
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final imgSize = widget.framed ? widget.size * 0.84 : widget.size;
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+    final decodedWidth = (imgSize * dpr).round().clamp(48, 360);
 
     final image = Image.asset(
       _assetName,
       width: imgSize,
       height: imgSize,
+      cacheWidth: decodedWidth,
       fit: BoxFit.contain,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
@@ -155,14 +157,7 @@ class _MascotWidgetState extends State<MascotWidget>
     }
 
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _breathAnim,
-        builder: (context, child) {
-          final scale = 1.0 + (_breathAnim.value * 0.02);
-          return Transform.scale(scale: scale, child: child);
-        },
-        child: mascotContent,
-      ),
+      child: ScaleTransition(scale: _breathScale, child: mascotContent),
     );
   }
 }

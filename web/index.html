@@ -32,6 +32,7 @@
   <meta name="theme-color" content="#FAF8F2">
   <title>Ludi</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
   <style>
@@ -53,7 +54,8 @@
       gap: 14px;
       background-color: #FAF8F2;
       z-index: 9999;
-      transition: opacity 180ms ease-out;
+      will-change: opacity;
+      transition: opacity 120ms ease-out;
     }
     #ludi-loader.fade-out {
       opacity: 0;
@@ -71,12 +73,6 @@
       to { transform: rotate(360deg); }
     }
   </style>
-
-  <!-- Firebase SDK (compat) -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js"></script>
 </head>
 <body>
   <div id="ludi-loader" aria-label="Loading Ludi">
@@ -87,8 +83,8 @@
       var el = document.getElementById('ludi-loader');
       if (!el) return;
       el.classList.add('fade-out');
-      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
-    });
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 140);
+    }, { once: true });
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

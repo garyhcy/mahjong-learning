@@ -1,28 +1,34 @@
 import 'dart:async';
 import 'dart:ui';
-import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'firebase_options.dart';
 import 'providers/game_state.dart';
 import 'providers/match_state.dart';
-import 'services/analytics_service.dart';
-import 'services/purchases_service.dart';
-import 'services/app_i18n.dart';
-import 'services/audio_service.dart';
 import 'screens/auth_screen.dart';
-import 'screens/home_screen.dart';
 import 'screens/community_screen.dart';
-import 'screens/practice_screen.dart';
+import 'screens/home_screen.dart';
 import 'screens/more_screen.dart';
 import 'screens/placement_screen.dart';
+import 'screens/practice_screen.dart';
+import 'services/analytics_service.dart';
+import 'services/app_i18n.dart';
+import 'services/audio_service.dart';
+import 'services/purchases_service.dart';
 import 'theme/ludi_theme.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+bool firebaseAvailable = false;
+
+Future<void>? _purchasesInitFuture;
+Future<void>? _audioInitFuture;
+
+Future<void> _initFirebase() async {
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -31,37 +37,83 @@ Future<void> main() async {
   } catch (_) {
     // Firebase optional in local/dev until config is added.
   }
-  await AnalyticsService.instance.init();
-  AnalyticsService.instance.log('app_open', {
-    'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
-  });
-  await PurchasesService.init();
-  // Load audio preferences
-  await AudioService().init();
-  // Load display language preference
-  final sp = await SharedPreferences.getInstance();
-  final langKey = sp.getString('app_display_lang') ?? 'en';
-  AppI18n.set(langKey == 'zh' ? DisplayLang.zh : DisplayLang.en);
-  final gameState = GameState();
-  await gameState.loadFromStorage();
-  final currentStage = gameState.stages.firstWhere(
-    (stage) => stage.isUnlocked && stage.progress < 1.0,
-    orElse: () => gameState.stages.last,
-  );
-  await AnalyticsService.instance.setUserProperties(
-    language: langKey,
-    isPro: gameState.isPremium,
-    stage: currentStage.id,
-    streak: gameState.streak,
-  );
-  final matchState = MatchState();
-  await matchState.load();
-  await matchState.loadRooms();
-  final i18n = AppI18n();
-  runApp(MahjongApp(gameState: gameState, matchState: matchState, i18n: i18n));
 }
 
-bool firebaseAvailable = false;
+/// Runs non-critical services right after [runApp] so cold start hits Frame 1
+/// immediately without blocking on analytics, audio prefs, or match rooms.
+void _initDeferredServices({
+  required GameState gameState,
+  required MatchState matchState,
+  required String langKey,
+}) {
+  _purchasesInitFuture = PurchasesService.init().catchError((_) {});
+  _audioInitFuture = AudioService().init().catchError((_) {});
+
+  unawaited(
+    AnalyticsService.instance.init().then((_) {
+      AnalyticsService.instance.log('app_open', {
+        'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+      });
+      if (gameState.stages.isEmpty) return;
+      final currentStage = gameState.stages.firstWhere(
+        (stage) => stage.isUnlocked && stage.progress < 1.0,
+        orElse: () => gameState.stages.last,
+      );
+      unawaited(
+        AnalyticsService.instance.setUserProperties(
+          language: langKey,
+          isPro: gameState.isPremium,
+          stage: currentStage.id,
+          streak: gameState.streak,
+        ),
+      );
+    }).catchError((_) {}),
+  );
+
+  unawaited(
+    matchState
+        .load(isPremium: gameState.isPremium)
+        .then((_) => matchState.loadRooms())
+        .catchError((_) {}),
+  );
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final gameState = GameState();
+  late SharedPreferences sp;
+
+  // Parallelize the minimal startup essentials before rendering Frame 1.
+  await Future.wait<void>([
+    _initFirebase(),
+    SharedPreferences.getInstance().then((prefs) => sp = prefs),
+    gameState.loadFromStorage(),
+  ]);
+
+  final storedLang = sp.getString('app_display_lang');
+  final hasChosenLang = storedLang != null;
+  final langKey = storedLang ?? 'en';
+  AppI18n.set(langKey == 'zh' ? DisplayLang.zh : DisplayLang.en);
+
+  final matchState = MatchState();
+  final i18n = AppI18n();
+
+  runApp(
+    MahjongApp(
+      gameState: gameState,
+      matchState: matchState,
+      i18n: i18n,
+      initialLanguageChosen: hasChosenLang,
+    ),
+  );
+
+  _initDeferredServices(
+    gameState: gameState,
+    matchState: matchState,
+    langKey: langKey,
+  );
+}
 
 class MahjongApp extends StatelessWidget {
   const MahjongApp({
@@ -69,11 +121,13 @@ class MahjongApp extends StatelessWidget {
     required this.gameState,
     required this.matchState,
     required this.i18n,
+    this.initialLanguageChosen,
   });
 
   final GameState gameState;
   final MatchState matchState;
   final AppI18n i18n;
+  final bool? initialLanguageChosen;
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +145,7 @@ class MahjongApp extends StatelessWidget {
             title: 'Ludi',
             debugShowCheckedModeBanner: false,
             theme: LudiTheme.buildLightTheme(),
-            home: const AuthGate(),
+            home: AuthGate(initialLanguageChosen: initialLanguageChosen),
           );
         },
       ),
@@ -100,7 +154,9 @@ class MahjongApp extends StatelessWidget {
 }
 
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key});
+  const AuthGate({super.key, this.initialLanguageChosen});
+
+  final bool? initialLanguageChosen;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -117,12 +173,23 @@ class _AuthGateState extends State<AuthGate> {
     _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
       if (user != null) {
         gameState.loadCloudProgress();
-        PurchasesService.login(user.uid);
-        PurchasesService.syncToGameState(gameState);
-      } else {
-        PurchasesService.logout();
       }
+      unawaited(_syncPurchasesForUser(user, gameState));
     });
+  }
+
+  Future<void> _syncPurchasesForUser(User? user, GameState gameState) async {
+    try {
+      await (_purchasesInitFuture ?? PurchasesService.init());
+      if (user != null) {
+        await PurchasesService.login(user.uid);
+        await PurchasesService.syncToGameState(gameState);
+      } else {
+        await PurchasesService.logout();
+      }
+    } catch (_) {
+      // Purchases sync is non-critical; never crash auth flow.
+    }
   }
 
   @override
@@ -133,38 +200,25 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    return const _LanguageGate(child: _AuthFlow());
+    return _LanguageGate(
+      initialHasChosen: widget.initialLanguageChosen,
+      child: const _AuthFlow(),
+    );
   }
 }
 
 class _AuthFlow extends StatefulWidget {
   const _AuthFlow();
+
   @override
   State<_AuthFlow> createState() => _AuthFlowState();
 }
 
 class _AuthFlowState extends State<_AuthFlow> {
-  bool _checked = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkLocal();
-  }
-
-  Future<void> _checkLocal() async {
-    if (mounted) setState(() => _checked = true);
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (!_checked) {
-      return const Scaffold(
-        backgroundColor: LudiColors.ivoryCanvas,
-        body: Center(
-          child: CircularProgressIndicator(color: LudiColors.jade),
-        ),
-      );
+    if (!firebaseAvailable) {
+      return const AuthScreen();
     }
 
     return StreamBuilder<User?>(
@@ -199,18 +253,25 @@ class _AuthFlowState extends State<_AuthFlow> {
 }
 
 class _LanguageGate extends StatefulWidget {
-  const _LanguageGate({required this.child});
+  const _LanguageGate({required this.child, this.initialHasChosen});
+
   final Widget child;
+  final bool? initialHasChosen;
+
   @override
   State<_LanguageGate> createState() => _LanguageGateState();
 }
 
 class _LanguageGateState extends State<_LanguageGate> {
   bool? _hasChosen;
+
   @override
   void initState() {
     super.initState();
-    _checkChosen();
+    _hasChosen = widget.initialHasChosen;
+    if (_hasChosen == null) {
+      _checkChosen();
+    }
   }
 
   Future<void> _checkChosen() async {
@@ -258,6 +319,9 @@ class _LanguageSelectScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+    final logoCacheW = (110 * dpr).round().clamp(110, 320);
+
     return Scaffold(
       backgroundColor: LudiColors.ivoryTop,
       body: Stack(
@@ -295,6 +359,7 @@ class _LanguageSelectScreen extends StatelessWidget {
                               'assets/images/topbar_logo.png',
                               width: 110,
                               height: 110,
+                              cacheWidth: logoCacheW,
                               fit: BoxFit.cover,
                               filterQuality: FilterQuality.medium,
                             ),
@@ -443,23 +508,10 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  static const List<String> _kPrecacheAssets = [
-    'assets/images/logo.png',
-    'assets/images/crown.png',
-    'assets/images/mascot_happy.png',
-    'assets/images/mascot_wink.png',
-    'assets/images/mascot_excited.png',
-    'assets/images/mascot_thinking.png',
-    'assets/tiles/m1.png',
-    'assets/tiles/p5.png',
-    'assets/tiles/s1.png',
-    'assets/tiles/red.png',
-    'assets/tiles/green.png',
-    'assets/tiles/east.png',
-  ];
-
   int _currentIndex = 0;
+  final Set<int> _visitedTabs = <int>{0};
   bool? _syncedPremium;
+  Timer? _warmAssetsTimer;
 
   final _screens = const [
     HomeScreen(),
@@ -472,19 +524,46 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     AnalyticsService.instance.screen('home');
-    // Start BGM and warm up key UI assets after the first frame without
-    // blocking startup. Every async call catches errors defensively.
+    // Start BGM once deferred audio preferences finish loading, and gently
+    // warm only 2 lightweight icons after Frame 1 settles (never blocking boot).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      AudioService().startBgm().catchError((_) {});
-      _precacheKeyAssets();
+      unawaited(_startBgmAfterInit());
+      _warmAssetsTimer = Timer(const Duration(milliseconds: 650), () {
+        unawaited(_precacheWarmHeroAssets());
+      });
     });
   }
 
-  Future<void> _precacheKeyAssets() async {
-    for (final path in _kPrecacheAssets) {
+  @override
+  void dispose() {
+    _warmAssetsTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _startBgmAfterInit() async {
+    try {
+      await (_audioInitFuture ?? AudioService().init());
+      if (!mounted) return;
+      await AudioService().startBgm();
+    } catch (_) {
+      // BGM is non-critical; never crash MainShell.
+    }
+  }
+
+  Future<void> _precacheWarmHeroAssets() async {
+    if (!mounted) return;
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+    final warmTargets = <(String, int)>[
+      ('assets/images/crown.png', (38 * dpr).round().clamp(48, 128)),
+      ('assets/images/mascot_happy.png', (100 * dpr).round().clamp(96, 256)),
+    ];
+    for (final (path, cacheW) in warmTargets) {
       if (!mounted) return;
       try {
-        await precacheImage(AssetImage(path), context);
+        await precacheImage(
+          ResizeImage(AssetImage(path), width: cacheW),
+          context,
+        );
       } catch (_) {
         // Ignore missing/test asset preload failures cleanly.
       }
@@ -493,7 +572,10 @@ class _MainShellState extends State<MainShell> {
 
   void switchToTab(int index) {
     if (mounted && index != _currentIndex) {
-      setState(() => _currentIndex = index);
+      setState(() {
+        _currentIndex = index;
+        _visitedTabs.add(index);
+      });
       const names = ['home', 'community', 'practice', 'more'];
       if (index >= 0 && index < names.length) {
         AnalyticsService.instance.screen(names[index]);
@@ -511,93 +593,101 @@ class _MainShellState extends State<MainShell> {
         context.read<MatchState>().updatePremium(isPremium);
       });
     }
+
+    final dockBar = Container(
+      decoration: BoxDecoration(
+        color: kIsWeb
+            ? LudiColors.ivoryElevated.withAlpha(248)
+            : LudiColors.ivoryElevated.withAlpha(236),
+        border: const Border(
+          top: BorderSide(color: LudiColors.warmBorder, width: 1),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1F2B24).withAlpha(14),
+            blurRadius: 14,
+            offset: const Offset(0, -3),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _navItem(
+                    0,
+                    Icons.home_rounded,
+                    Icons.home_outlined,
+                    AppI18n.t('nav.home'),
+                  ),
+                  _navItem(
+                    1,
+                    Icons.people_rounded,
+                    Icons.people_outline_rounded,
+                    AppI18n.t('nav.community'),
+                  ),
+                  _navItem(
+                    2,
+                    Icons.school_rounded,
+                    Icons.school_outlined,
+                    AppI18n.t('nav.practice'),
+                  ),
+                  _navItem(
+                    3,
+                    Icons.more_horiz_rounded,
+                    Icons.more_horiz_rounded,
+                    AppI18n.t('nav.more'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     return Scaffold(
       body: ValueListenableBuilder<int>(
         valueListenable: AppI18n.languageNotifier,
         builder: (context, lang, child) {
-          // IndexedStack keeps every tab's State alive across tab switches so
-          // CommunityScreen's leaderboard Stream stays subscribed, while
-          // TickerMode disables hidden tabs' animations to hold 60fps.
+          // Lazily instantiate tabs 1-3 only on first tap so Frame 1 mounts
+          // ONLY HomeScreen (zero eager Firestore leaderboard queries or
+          // hidden tab trees at startup). Visited tabs remain alive inside
+          // IndexedStack with TickerMode disabling off-screen animations.
           return IndexedStack(
             index: _currentIndex,
             children: [
               for (var i = 0; i < _screens.length; i++)
-                TickerMode(
-                  enabled: i == _currentIndex,
-                  child: KeyedSubtree(
-                    key: ValueKey('tab-$i-$lang'),
-                    child: _screens[i],
-                  ),
-                ),
+                if (_visitedTabs.contains(i))
+                  TickerMode(
+                    enabled: i == _currentIndex,
+                    child: KeyedSubtree(
+                      key: ValueKey('tab-$i-$lang'),
+                      child: _screens[i],
+                    ),
+                  )
+                else
+                  const SizedBox.shrink(),
             ],
           );
         },
       ),
       bottomNavigationBar: RepaintBoundary(
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: Container(
-              decoration: BoxDecoration(
-                color: LudiColors.ivoryElevated.withAlpha(240),
-                border: const Border(
-                  top: BorderSide(color: LudiColors.warmBorder, width: 1),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF1F2B24).withAlpha(16),
-                    blurRadius: 16,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: Center(
-                  heightFactor: 1,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _navItem(
-                            0,
-                            Icons.home_rounded,
-                            Icons.home_outlined,
-                            AppI18n.t('nav.home'),
-                          ),
-                          _navItem(
-                            1,
-                            Icons.people_rounded,
-                            Icons.people_outline_rounded,
-                            AppI18n.t('nav.community'),
-                          ),
-                          _navItem(
-                            2,
-                            Icons.school_rounded,
-                            Icons.school_outlined,
-                            AppI18n.t('nav.practice'),
-                          ),
-                          _navItem(
-                            3,
-                            Icons.more_horiz_rounded,
-                            Icons.more_horiz_rounded,
-                            AppI18n.t('nav.more'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+        child: kIsWeb
+            ? dockBar
+            : ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  child: dockBar,
                 ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }

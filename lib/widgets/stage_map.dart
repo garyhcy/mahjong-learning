@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/mahjong_data.dart';
@@ -34,7 +35,8 @@ class StageMap extends StatefulWidget {
   State<StageMap> createState() => _StageMapState();
 }
 
-class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
+class _StageMapState extends State<StageMap>
+    with SingleTickerProviderStateMixin {
   static const double _pitch = 160;
   static const double _bannerHeight = 68;
   static const double _bannerGapAfter = 14;
@@ -44,34 +46,15 @@ class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
   static const double _tileH = StageMapGeometry.tileH;
   static const double _topPad = 12;
 
-  late final AnimationController _intro = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 780),
-  );
-
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2200),
   );
 
-  late final Animation<double> _pulseCurve = CurvedAnimation(
-    parent: _pulse,
-    curve: Curves.easeInOutSine,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
-        _intro.value = 1;
-      } else {
-        _intro.forward();
-        _pulse.repeat(reverse: true);
-      }
-    });
-  }
+  late final Animation<double> _pulseScale = Tween<double>(
+    begin: 0.94,
+    end: 1.07,
+  ).animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOutSine));
 
   @override
   void didChangeDependencies() {
@@ -80,15 +63,13 @@ class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
     if (disabled) {
       if (_pulse.isAnimating) _pulse.stop();
       _pulse.value = 0;
-    } else if (_intro.status == AnimationStatus.completed &&
-        !_pulse.isAnimating) {
+    } else if (!_pulse.isAnimating) {
       _pulse.repeat(reverse: true);
     }
   }
 
   @override
   void dispose() {
-    _intro.dispose();
     _pulse.dispose();
     super.dispose();
   }
@@ -118,6 +99,7 @@ class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
           final nodeTops = <double>[];
           final centers = <Offset>[];
           final chapterIds = <int>[];
+          final clearedFlags = <bool>[];
 
           var y = 0.0;
           int? activeChapter;
@@ -125,6 +107,7 @@ class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
             final stageNum = i + 1 + widget.numberOffset;
             final chapter = _chapterIndexForStageNum(stageNum);
             chapterIds.add(chapter);
+            clearedFlags.add(widget.stages[i].progress >= 1.0);
 
             if (activeChapter != chapter) {
               y += (i == 0) ? _firstBannerTopPad : _bannerGapBefore;
@@ -157,7 +140,7 @@ class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
           for (var i = 0; i < widget.stages.length; i++) {
             final c = chapterIds[i];
             chapterTotal[c] = (chapterTotal[c] ?? 0) + 1;
-            if (widget.stages[i].progress >= 1.0) {
+            if (clearedFlags[i]) {
               chapterDone[c] = (chapterDone[c] ?? 0) + 1;
             }
           }
@@ -173,7 +156,7 @@ class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
                     child: RepaintBoundary(
                       child: CustomPaint(
                         painter: _TrailPainter(
-                          stages: widget.stages,
+                          clearedFlags: clearedFlags,
                           centers: centers,
                           chapterIds: chapterIds,
                         ),
@@ -206,14 +189,6 @@ class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
 
   Widget _node(int i, double width, double nodeTop, Offset center) {
     final stage = widget.stages[i];
-    final n = widget.stages.length;
-    final start = (i / (n + 3)).clamp(0.0, 0.8);
-    final end = (start + 0.4).clamp(0.0, 1.0);
-    final curve = CurvedAnimation(
-      parent: _intro,
-      curve: Interval(start, end, curve: Curves.easeOutCubic),
-    );
-
     final completed = stage.progress >= 1.0;
     final locked = !stage.isUnlocked;
     final current = i == widget.currentIndex;
@@ -242,57 +217,45 @@ class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
       left: 0,
       right: 0,
       top: nodeTop,
-      child: AnimatedBuilder(
-        animation: curve,
-        builder: (context, child) => Opacity(
-          opacity: curve.value,
-          child: Transform.translate(
-            offset: Offset(0, 12 * (1 - curve.value)),
-            child: child,
-          ),
-        ),
-        child: SizedBox(
-          height: _pitch,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              if (current)
-                Positioned(
-                  left: center.dx - _tileW / 2 - 14,
-                  top: _topPad - 12,
-                  width: _tileW + 28,
-                  height: _tileH + 24,
-                  child: IgnorePointer(
-                    child: RepaintBoundary(
-                      child: AnimatedBuilder(
-                        animation: _pulseCurve,
-                        builder: (context, _) {
-                          final glow = _pulseCurve.value;
-                          return Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(24),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: stage.color.withAlpha(
-                                    (42 + glow * 44).round(),
-                                  ),
-                                  blurRadius: 18 + glow * 10,
-                                  spreadRadius: 1 + glow * 3,
-                                ),
-                              ],
-                            ),
-                          );
-                        },
+      child: SizedBox(
+        height: _pitch,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (current)
+              Positioned(
+                left: center.dx - _tileW / 2 - 22,
+                top: _topPad - 18,
+                width: _tileW + 44,
+                height: _tileH + 36,
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: ScaleTransition(
+                      scale: _pulseScale,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(28),
+                          gradient: RadialGradient(
+                            radius: 0.72,
+                            colors: [
+                              stage.color.withAlpha(72),
+                              stage.color.withAlpha(24),
+                              stage.color.withAlpha(0),
+                            ],
+                            stops: const [0.0, 0.55, 1.0],
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              Positioned(
-                left: center.dx - _tileW / 2,
-                top: _topPad,
-                child: _StageTile(
-                  stage: stage,
-                  number: i + 1 + widget.numberOffset,
+              ),
+            Positioned(
+              left: center.dx - _tileW / 2,
+              top: _topPad,
+              child: _StageTile(
+                stage: stage,
+                number: i + 1 + widget.numberOffset,
                   completed: completed,
                   locked: locked,
                   current: current,
@@ -331,7 +294,6 @@ class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
             ],
           ),
         ),
-      ),
     );
   }
 }
@@ -792,6 +754,7 @@ class _StageTileState extends State<_StageTile> {
                                       'assets/images/crown.png',
                                       width: 38,
                                       height: 38,
+                                      cacheWidth: 96,
                                       fit: BoxFit.contain,
                                       filterQuality: FilterQuality.medium,
                                     )
@@ -1055,12 +1018,12 @@ class _StageLabel extends StatelessWidget {
 /// layered jade road for completed segments and warm parchment dashes for
 /// upcoming/locked segments.
 class _TrailPainter extends CustomPainter {
-  final List<LearningStage> stages;
+  final List<bool> clearedFlags;
   final List<Offset> centers;
   final List<int> chapterIds;
 
   _TrailPainter({
-    required this.stages,
+    required this.clearedFlags,
     required this.centers,
     required this.chapterIds,
   });
@@ -1087,7 +1050,7 @@ class _TrailPainter extends CustomPainter {
           b.dy - StageMapGeometry.tileH / 2 + 4,
         );
 
-      final cleared = stages[i].progress >= 1.0;
+      final cleared = clearedFlags[i];
 
       // Soft road outer bevel
       canvas.drawPath(
@@ -1146,9 +1109,9 @@ class _TrailPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TrailPainter oldDelegate) =>
-      oldDelegate.centers != centers ||
-      oldDelegate.stages != stages ||
-      oldDelegate.chapterIds != chapterIds;
+      !listEquals(oldDelegate.centers, centers) ||
+      !listEquals(oldDelegate.clearedFlags, clearedFlags) ||
+      !listEquals(oldDelegate.chapterIds, chapterIds);
 }
 
 class _FaceDownPainter extends CustomPainter {

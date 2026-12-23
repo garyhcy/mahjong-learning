@@ -268,11 +268,9 @@ class LudiTheme {
   LudiTheme._();
 
   /// Fallback chain appended to Nunito styles so CJK glyphs immediately resolve
-  /// to the bundled HK Traditional Chinese font family.
-  static const List<String> fontFamilyFallback = <String>[
-    'Nunito',
-    'NotoSansHK',
-  ];
+  /// to the single-registered bundled HK Traditional Chinese subset under
+  /// `family: Nunito` without triggering CanvasKit double font loading.
+  static const List<String> fontFamilyFallback = <String>['Nunito'];
 
   static TextStyle? _applyFallback(TextStyle? style) =>
       style?.copyWith(fontFamilyFallback: fontFamilyFallback);
@@ -878,8 +876,8 @@ class _IvoryLatticePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9;
 
-    const double cellW = 54.0;
-    const double cellH = 72.0;
+    const double cellW = 72.0;
+    const double cellH = 96.0;
     final cols = (size.width / cellW).ceil() + 1;
     final rows = (size.height / cellH).ceil() + 1;
 

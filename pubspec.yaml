@@ -80,18 +80,13 @@ flutter:
   # https://flutter.dev/to/asset-from-package
 
   # Bundled Hong Kong Traditional Chinese (Noto Sans CJK HK) font subset.
-  # Registered under both NotoSansHK (explicit fallback/use) and Nunito
-  # (google_fonts' built-in fontFamilyFallback: ['Nunito']). Because these OTF
-  # subsets exclude U+0000-U+00FF (ASCII/Latin-1) and do not match google_fonts'
-  # 'Nunito-*' asset naming, Latin/digits continue rendering in real Nunito while
-  # CJK glyphs resolve immediately from preloaded CanvasKit FontManifest assets.
+  # Registered under a single family (`Nunito`) matching google_fonts' built-in
+  # `fontFamilyFallback: ['Nunito']` (and LudiTheme.fontFamilyFallback) so
+  # CanvasKit downloads & FreeType-parses each OTF only ONCE before Frame 1.
+  # Because these OTF subsets exclude U+0000-U+00FF (ASCII/Latin-1) and do not
+  # match google_fonts' 'Nunito-*' asset naming, Latin/digits continue rendering
+  # in real Nunito while CJK glyphs resolve immediately with zero tofu flash.
   fonts:
-    - family: NotoSansHK
-      fonts:
-        - asset: assets/fonts/NotoSansHK-Regular.otf
-          weight: 400
-        - asset: assets/fonts/NotoSansHK-Bold.otf
-          weight: 700
     - family: Nunito
       fonts:
         - asset: assets/fonts/NotoSansHK-Regular.otf
