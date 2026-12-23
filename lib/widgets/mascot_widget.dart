@@ -46,14 +46,34 @@ class MascotWidget extends StatefulWidget {
 class _MascotWidgetState extends State<MascotWidget>
     with SingleTickerProviderStateMixin {
   late final AnimationController _breathController;
+  late final Animation<double> _breathAnim;
 
   @override
   void initState() {
     super.initState();
     _breathController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
+      duration: const Duration(milliseconds: 2400),
+    );
+    _breathAnim = CurvedAnimation(
+      parent: _breathController,
+      curve: Curves.easeInOutSine,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (disableAnimations) {
+      if (_breathController.isAnimating) {
+        _breathController.stop();
+      }
+      _breathController.value = 0;
+    } else if (!_breathController.isAnimating) {
+      _breathController.repeat(reverse: true);
+    }
   }
 
   @override
@@ -92,21 +112,30 @@ class _MascotWidgetState extends State<MascotWidget>
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
+                center: const Alignment(-0.2, -0.25),
                 colors: [
                   widget.backdropColor ?? LudiColors.ivoryElevated,
                   Color.lerp(
                     widget.backdropColor ?? LudiColors.jadeTint,
                     LudiColors.ivorySurface,
-                    0.35,
+                    0.32,
                   )!,
                 ],
-                radius: 0.85,
+                radius: 0.9,
               ),
               border: Border.all(
                 color: widget.ringColor ?? LudiColors.jadeBorder,
                 width: 2.5,
               ),
-              boxShadow: LudiShadows.card,
+              boxShadow: [
+                BoxShadow(
+                  color: (widget.ringColor ?? LudiColors.jadeDeep).withAlpha(
+                    26,
+                  ),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
             child: ClipOval(
               child: Padding(
@@ -122,16 +151,18 @@ class _MascotWidgetState extends State<MascotWidget>
           );
 
     if (disableAnimations) {
-      return mascotContent;
+      return RepaintBoundary(child: mascotContent);
     }
 
-    return AnimatedBuilder(
-      animation: _breathController,
-      builder: (context, child) {
-        final scale = 1.0 + (_breathController.value * 0.018);
-        return Transform.scale(scale: scale, child: child);
-      },
-      child: mascotContent,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _breathAnim,
+        builder: (context, child) {
+          final scale = 1.0 + (_breathAnim.value * 0.02);
+          return Transform.scale(scale: scale, child: child);
+        },
+        child: mascotContent,
+      ),
     );
   }
 }

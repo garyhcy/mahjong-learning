@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -51,9 +52,11 @@ class ProfileScreen extends StatelessWidget {
             _buildStageProgress(game),
             const SizedBox(height: 24),
 
-            // Premium toggle
-            _buildPremiumToggle(game),
-            const SizedBox(height: 16),
+            // Debug-only Premium toggle (never exposed in release/web builds)
+            if (kDebugMode) ...[
+              _buildPremiumToggle(game),
+              const SizedBox(height: 16),
+            ],
 
             // Logout button
             _buildLogoutButton(context),
@@ -549,7 +552,7 @@ class ProfileScreen extends StatelessWidget {
           ),
           Switch(
             value: game.isPremium,
-            activeColor: const Color(0xFFE8B93E),
+            activeThumbColor: const Color(0xFFE8B93E),
             onChanged: (v) => game.setPremium(v),
           ),
         ],

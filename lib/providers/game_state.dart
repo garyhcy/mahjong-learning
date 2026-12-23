@@ -56,6 +56,8 @@ class GameState extends ChangeNotifier with FriendsMixin {
   int _correctAnswers = 0;
   bool _quizFinished = false;
   bool _showFailure = false;
+  bool _awaitingAdvance = false;
+  bool? _lastAnswerCorrect;
 
   bool _hasSeenOnboarding = false;
   bool _showOnboarding = false;
@@ -74,7 +76,6 @@ class GameState extends ChangeNotifier with FriendsMixin {
 
   String? _targetStageId;
   bool _cloudEnabled = false;
-  String? _cloudUid;
 
   // ── New fields ──
   String? _lastLessonId;
@@ -118,6 +119,8 @@ class GameState extends ChangeNotifier with FriendsMixin {
   bool get isPremium => _isPremium;
   int get maxHeartsVal => maxHearts;
   bool get isHeartsFull => _isPremium || _hearts >= maxHearts;
+  bool get canStartLesson => _isPremium || _hearts > 0;
+  bool get awaitingAdvance => _awaitingAdvance;
   List<LearningStage> get stages => _stages;
   int get currentQuestionIndex => _currentQuestionIndex;
   int get correctAnswers => _correctAnswers;
@@ -273,7 +276,6 @@ class GameState extends ChangeNotifier with FriendsMixin {
     // Login is mandatory (no guest mode); never sign in anonymously before
     // AuthGate mounts. Cloud sync runs via FirebaseService on users/{uid}.
     _cloudEnabled = await _cloudSyncService.isAvailable();
-    _cloudUid = currentUid;
     _xp = saved.xp;
     _hearts = saved.hearts.clamp(0, maxHearts);
     _isPremium = saved.isPremium;
@@ -354,6 +356,17 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _isLoaded = true;
     _persist();
     notifyListeners();
+  }
+
+  /// Refills hearts if the calendar day has advanced since the last heart loss.
+  void refreshDailyHearts() {
+    if (_isPremium) return;
+    final before = _hearts;
+    _applyDailyHeartRefill();
+    if (_hearts != before) {
+      _persist();
+      notifyListeners();
+    }
   }
 
   void _applyDailyHeartRefill() {
@@ -595,7 +608,14 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _persist();
   }
 
-  void loadLesson(String lessonId) {
+  bool loadLesson(String lessonId) {
+    if (!_isPremium) {
+      _applyDailyHeartRefill();
+      if (_hearts <= 0) {
+        notifyListeners();
+        return false;
+      }
+    }
     final lesson = allLessonsData.firstWhere(
       (l) => l.id == lessonId,
       orElse: () => allLessonsData.first,
@@ -605,16 +625,21 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _dialogue = List.from(lesson.localizedDialogues);
     _dialogueIndex = 0;
     _currentQuestions = List.from(lesson.localizedQuestions);
+    _currentQuestionIndex = 0;
+    _correctAnswers = 0;
     _quizFinished = false;
     _showFailure = false;
+    _awaitingAdvance = false;
+    _lastAnswerCorrect = null;
     _isReviewMode = false;
     _reviewQuestions = [];
     _reviewResults.clear();
     _reviewCorrectCount = 0;
-    // P9-01: 心心跨關卡持久化 - 不在 loadLesson 回血，僅 app 啟動時（_loadFromStorage）跨日回血
+    // P9-01: 心心跨關卡持久化 - 不在 loadLesson 回血，僅跨日回血
     _lessonStartAt = DateTime.now();
     _persist();
     notifyListeners();
+    return true;
   }
 
   void loadDialogue(List<DialogueMessage> messages) {
@@ -638,6 +663,8 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _correctAnswers = 0;
     _quizFinished = false;
     _showFailure = false;
+    _awaitingAdvance = false;
+    _lastAnswerCorrect = null;
     _currentQuestions = questions;
     notifyListeners();
   }
@@ -669,14 +696,32 @@ class GameState extends ChangeNotifier with FriendsMixin {
 
   /// Single entry point for every question type. Routes to review mode when the
   /// quiz is a wrong-answer review.
-  bool submitAnswer(QuizAnswer answer, QuizQuestion question) {
-    if (_isReviewMode) return _processReviewAnswer(answer, question);
-    return _processAnswer(answer, question);
+  ///
+  /// When [autoAdvance] is true (default), advances immediately to the next
+  /// question (or failure/completion). When false, scoring, wrong-answer
+  /// recording, and heart deduction apply and persist IMMEDIATELY while the UI
+  /// displays feedback before calling [advanceAfterAnswer].
+  bool submitAnswer(
+    QuizAnswer answer,
+    QuizQuestion question, {
+    bool autoAdvance = true,
+  }) {
+    if (_isReviewMode) {
+      return _processReviewAnswer(answer, question, autoAdvance: autoAdvance);
+    }
+    return _processAnswer(answer, question, autoAdvance: autoAdvance);
   }
 
-  bool _processAnswer(QuizAnswer answer, QuizQuestion question) {
+  bool _processAnswer(
+    QuizAnswer answer,
+    QuizQuestion question, {
+    bool autoAdvance = true,
+  }) {
+    if (_awaitingAdvance) {
+      return _lastAnswerCorrect ?? false;
+    }
     final selectedIndices = answer.selectedIndexes;
-    // P9-01: 移除答題時回血，心心僅 app 啟動時跨日回血
+    // P9-01: 移除答題時回血，心心僅跨日回血
     _resetDailyTasksIfNeeded();
 
     final isCorrect = isQuizAnswerCorrect(question, answer);
@@ -702,29 +747,57 @@ class GameState extends ChangeNotifier with FriendsMixin {
       }
 
       if (!_isPremium && !_isReviewMode) {
-        _hearts--;
+        _hearts = (_hearts - 1).clamp(0, maxHearts);
         _lastHeartLossAt = DateTime.now();
-        if (_hearts <= 0) {
-          _hearts = 0;
-          _showFailure = true;
-          _persist();
-          notifyListeners();
-          return isCorrect;
-        }
       }
     }
 
-    if (_currentQuestionIndex < _currentQuestions.length - 1 && !_showFailure) {
-      _currentQuestionIndex++;
-    } else if (!_showFailure) {
-      _quizFinished = true;
-      if (!_isReviewMode) {
-        _completeLesson();
-      }
+    _awaitingAdvance = true;
+    _lastAnswerCorrect = isCorrect;
+
+    if (autoAdvance) {
+      advanceAfterAnswer();
+      return isCorrect;
     }
+
     _persist();
     notifyListeners();
     return isCorrect;
+  }
+
+  /// Advances the quiz after an answer recorded with `autoAdvance: false`.
+  void advanceAfterAnswer() {
+    if (!_awaitingAdvance) return;
+    _awaitingAdvance = false;
+    _lastAnswerCorrect = null;
+
+    if (_isReviewMode) {
+      if (_currentQuestionIndex < _reviewQuestions.length - 1) {
+        _currentQuestionIndex++;
+      } else {
+        _quizFinished = true;
+      }
+      _persist();
+      notifyListeners();
+      return;
+    }
+
+    if (!_isPremium && _hearts <= 0) {
+      _hearts = 0;
+      _showFailure = true;
+      _persist();
+      notifyListeners();
+      return;
+    }
+
+    if (_currentQuestionIndex < _currentQuestions.length - 1) {
+      _currentQuestionIndex++;
+    } else {
+      _quizFinished = true;
+      _completeLesson();
+    }
+    _persist();
+    notifyListeners();
   }
 
   void _completeLesson() {
@@ -915,6 +988,8 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _correctAnswers = 0;
     _quizFinished = false;
     _showFailure = false;
+    _awaitingAdvance = false;
+    _lastAnswerCorrect = null;
     _persist();
     notifyListeners();
   }
@@ -925,6 +1000,8 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _dialogueIndex = 0;
     _quizFinished = false;
     _showFailure = false;
+    _awaitingAdvance = false;
+    _lastAnswerCorrect = null;
     _isReviewMode = false;
     _reviewQuestions = [];
     _reviewResults.clear();
@@ -1098,14 +1175,18 @@ class GameState extends ChangeNotifier with FriendsMixin {
     if (_reviewQuestions.isEmpty) return;
 
     _isReviewMode = true;
+    _dialogue = [];
+    _dialogueIndex = 0;
     _currentQuestionIndex = 0;
     _correctAnswers = 0;
     _reviewCorrectCount = 0;
     _reviewResults.clear();
     _quizFinished = false;
     _showFailure = false;
+    _awaitingAdvance = false;
+    _lastAnswerCorrect = null;
     _currentQuestions = _reviewQuestions;
-    _hearts = maxHearts; // no heart penalty in review
+    // Review mode never deducts hearts and never silently refills them either.
     notifyListeners();
   }
 
@@ -1114,7 +1195,14 @@ class GameState extends ChangeNotifier with FriendsMixin {
     return _processReviewAnswer(answer, question);
   }
 
-  bool _processReviewAnswer(QuizAnswer answer, QuizQuestion question) {
+  bool _processReviewAnswer(
+    QuizAnswer answer,
+    QuizQuestion question, {
+    bool autoAdvance = true,
+  }) {
+    if (_awaitingAdvance) {
+      return _lastAnswerCorrect ?? false;
+    }
     final isCorrect = isQuizAnswerCorrect(question, answer);
 
     _reviewResults[_currentQuestionIndex] = isCorrect;
@@ -1133,11 +1221,14 @@ class GameState extends ChangeNotifier with FriendsMixin {
       }
     }
 
-    if (_currentQuestionIndex < _reviewQuestions.length - 1) {
-      _currentQuestionIndex++;
-    } else {
-      _quizFinished = true;
+    _awaitingAdvance = true;
+    _lastAnswerCorrect = isCorrect;
+
+    if (autoAdvance) {
+      advanceAfterAnswer();
+      return isCorrect;
     }
+
     _persist();
     notifyListeners();
     return isCorrect;
@@ -1170,6 +1261,8 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _currentQuestionIndex = 0;
     _correctAnswers = 0;
     _quizFinished = false;
+    _awaitingAdvance = false;
+    _lastAnswerCorrect = null;
     _currentQuestions = [];
     notifyListeners();
   }
@@ -1331,12 +1424,14 @@ class GameState extends ChangeNotifier with FriendsMixin {
           <String>{};
       _practiceModesCompleted = _practiceModesCompleted.union(cloudModes);
       final cloudSpeedWins = (data['speedChallengeWins'] as num?)?.toInt() ?? 0;
-      if (cloudSpeedWins > _speedChallengeWins)
+      if (cloudSpeedWins > _speedChallengeWins) {
         _speedChallengeWins = cloudSpeedWins;
+      }
       final cloudInactiveDays =
           (data['lastInactiveDays'] as num?)?.toInt() ?? 0;
-      if (cloudInactiveDays > _lastInactiveDays)
+      if (cloudInactiveDays > _lastInactiveDays) {
         _lastInactiveDays = cloudInactiveDays;
+      }
 
       // Sync playerId from cloud (prefer existing immutable cloud LD#### ID so
       // signing in on a second device adopts the reserved ID instead of fighting
@@ -1374,7 +1469,6 @@ class GameState extends ChangeNotifier with FriendsMixin {
   /// Disable cloud sync (called on logout).
   void disableCloudSync() {
     _cloudSyncActive = false;
-    _cloudUid = null;
     _cloudSyncTimer?.cancel();
     FirebaseService.clearSessionCache();
   }
@@ -1410,6 +1504,8 @@ class GameState extends ChangeNotifier with FriendsMixin {
     _correctAnswers = 0;
     _quizFinished = false;
     _showFailure = false;
+    _awaitingAdvance = false;
+    _lastAnswerCorrect = null;
     _dialogue = [];
     _dialogueIndex = 0;
     _currentLessonId = null;

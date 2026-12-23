@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../services/analytics_service.dart';
+import 'hand_coach.dart';
 import 'table_ai.dart';
 import 'table_engine.dart';
 
@@ -18,6 +19,7 @@ class TableController extends ChangeNotifier {
   late TableEngine engine;
   Timer? _aiTimer;
   String? selectedTile;
+  HandCoachReport? _coachReport;
   bool _disposed = false;
 
   int get humanSeat => 0;
@@ -45,9 +47,20 @@ class TableController extends ChangeNotifier {
   String get lastMessage => engine.log.isEmpty ? '' : engine.log.last;
   bool get finished => engine.phase == TablePhase.finished;
 
+  /// Deterministic post-hand coaching report computed automatically once the
+  /// hand reaches [TablePhase.finished].
+  HandCoachReport? get coachReport {
+    if (engine.phase != TablePhase.finished) return null;
+    return _coachReport ??= HandCoach.analyze(
+      engine,
+      engine.humanDecisionHistory,
+    );
+  }
+
   void startNewHand() {
     _aiTimer?.cancel();
     selectedTile = null;
+    _coachReport = null;
     final seed = _baseSeed ?? (DateTime.now().millisecondsSinceEpoch & 0x7fffffff);
     engine = TableEngine(seed: seed)..start();
     AnalyticsService.instance.log('table_start', {'seed': seed});
@@ -71,6 +84,7 @@ class TableController extends ChangeNotifier {
   void declareSelfDraw() {
     if (!canDeclareWin) return;
     engine.finishSelfDraw(humanSeat);
+    _syncCoachReport();
     AnalyticsService.instance.log('table_win', {
       'method': 'self_draw',
       'faan': engine.winScore?.faan ?? 0,
@@ -101,12 +115,23 @@ class TableController extends ChangeNotifier {
 
   void passClaim() {
     if (engine.phase != TablePhase.awaitingClaim) return;
+    final offered = humanClaims;
+    if (offered.isNotEmpty) {
+      engine.recordHumanClaimPass(offered);
+    }
     _resolveAiClaim();
+  }
+
+  void _syncCoachReport() {
+    if (engine.phase == TablePhase.finished) {
+      _coachReport ??= HandCoach.analyze(engine, engine.humanDecisionHistory);
+    }
   }
 
   void _afterTransition() {
     if (_disposed) return;
     if (engine.phase == TablePhase.finished) {
+      _syncCoachReport();
       _notify();
       return;
     }
@@ -159,6 +184,7 @@ class TableController extends ChangeNotifier {
     if (!engine.canCurrentDiscard) {
       engine.drawForCurrent();
       if (engine.phase == TablePhase.finished) {
+        _syncCoachReport();
         _notify();
         return;
       }
@@ -167,6 +193,7 @@ class TableController extends ChangeNotifier {
       final player = engine.currentPlayer;
       if (engine.scoreSelfDrawFor(player) != null) {
         engine.finishSelfDraw(player);
+        _syncCoachReport();
         AnalyticsService.instance.log('table_lose', {
           'faan': engine.winScore?.faan ?? 0,
         });

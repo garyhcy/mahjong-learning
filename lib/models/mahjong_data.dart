@@ -543,7 +543,8 @@ final List<Lesson> defaultLessons = [
         question: 'How many copies of each Character tile exist?',
         options: ['2', '3', '4', '5'],
         correctIndex: 2,
-        explanation: 'Every tile in mahjong has exactly 4 copies.',
+        explanation:
+            'Every suited tile (and every honor tile) has exactly 4 copies.',
       ),
       QuizQuestion(
         question: 'Which of these is a Character (Wan) tile?',
@@ -552,7 +553,7 @@ final List<Lesson> defaultLessons = [
         type: QuizType.tileSelection,
         tiles: ['m1', 'm2', 'm3', 'p1', 'p2', 'p3', 's1', 's2', 's3'],
         explanation:
-            '{{m3}} is 3 of Characters (Wan). Tiles starting with "m" are Characters.',
+            '{{m3}} is 3 of Characters (Wan), showing the Chinese numeral 三 and 萬.',
       ),
       QuizQuestion(
         type: QuizType.fillBlank,
@@ -570,7 +571,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         correctIndexes: [0, 2, 4],
         explanation:
-            'm1, m5 and m9 are Characters; p1 is a Circle and s5 is Bamboo.',
+            '{{m1}}, {{m5}} and {{m9}} are Characters; {{p1}} is a Circle and {{s5}} is Bamboo.',
       ),
       QuizQuestion(
         type: QuizType.tileOrdering,
@@ -592,17 +593,17 @@ final List<Lesson> defaultLessons = [
       ),
       QuizQuestion(
         type: QuizType.matching,
-        question: 'Match each tile marker to its tile family.',
+        question: 'Match each tile to its family.',
         options: const [],
         correctIndex: 0,
         pairs: const [
-          QuestionPair(left: 'm1', right: 'Characters (Wan)'),
-          QuestionPair(left: 'p1', right: 'Circles (Tong)'),
-          QuestionPair(left: 's1', right: 'Bamboo (Suo)'),
-          QuestionPair(left: 'east', right: 'Wind'),
+          QuestionPair(left: '{{m1}}', right: 'Characters (Wan)'),
+          QuestionPair(left: '{{p1}}', right: 'Circles (Tong)'),
+          QuestionPair(left: '{{s1}}', right: 'Bamboo (Suo)'),
+          QuestionPair(left: '{{east}}', right: 'Wind'),
         ],
         explanation:
-            'm = Characters, p = Circles, s = Bamboo; east is a Wind, not a suit.',
+            '{{m1}} is Characters (Wan), {{p1}} is Circles (Tong), {{s1}} is Bamboo (Suo), and {{east}} is a Wind (honor tile), not a suit.',
       ),
     ],
   ),
@@ -664,7 +665,7 @@ final List<Lesson> defaultLessons = [
         type: QuizType.tileSelection,
         tiles: ['m5', 'p5', 's5', 'red', 'green', 'white', 'east', 'south'],
         explanation:
-            '{{p5}} is 5 of Circles (Tong). Tiles starting with "p" are Circles.',
+            '{{p5}} is 5 of Circles (Tong), showing 5 circular dots.',
       ),
       QuizQuestion(
         type: QuizType.fillBlank,
@@ -683,7 +684,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         correctIndexes: [0, 2, 4],
         explanation:
-            'p2, p7 and p9 are Circles; m2 is a Character and s7 is Bamboo.',
+            '{{p2}}, {{p7}} and {{p9}} are Circles; {{m2}} is a Character and {{s7}} is Bamboo.',
       ),
       QuizQuestion(
         type: QuizType.tileOrdering,
@@ -700,9 +701,9 @@ final List<Lesson> defaultLessons = [
         options: const [],
         correctIndex: 0,
         pairs: const [
-          QuestionPair(left: 'p1', right: '1 dot'),
-          QuestionPair(left: 'p5', right: '5 dots'),
-          QuestionPair(left: 'p9', right: '9 dots'),
+          QuestionPair(left: '{{p1}}', right: '1 dot'),
+          QuestionPair(left: '{{p5}}', right: '5 dots'),
+          QuestionPair(left: '{{p9}}', right: '9 dots'),
         ],
         explanation:
             'Circle tiles are numbered by the count of dots on the face.',
@@ -790,7 +791,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         correctIndexes: [0, 2, 4],
         explanation:
-            's3, s6 and s9 are Bamboo; m3 is a Character and p6 is a Circle.',
+            '{{s3}}, {{s6}} and {{s9}} are Bamboo; {{m3}} is a Character and {{p6}} is a Circle.',
       ),
       QuizQuestion(
         type: QuizType.tileSelection,
@@ -798,7 +799,8 @@ final List<Lesson> defaultLessons = [
         options: ['s4', 's8', 'p8', 's2'],
         correctIndex: 2,
         tiles: const ['s4', 's8', 'p8', 's2', 'm4', 'p4', 'east', 's6'],
-        explanation: '{{p8}} is a Circle; s4, s8 and s2 are all Bamboo.',
+        explanation:
+            '{{p8}} is a Circle; {{s4}}, {{s8}} and {{s2}} are all Bamboo.',
       ),
       QuizQuestion(
         type: QuizType.matching,
@@ -806,9 +808,9 @@ final List<Lesson> defaultLessons = [
         options: const [],
         correctIndex: 0,
         pairs: const [
-          QuestionPair(left: 's1', right: '1 Bamboo (the bird)'),
-          QuestionPair(left: 's5', right: '5 Bamboo'),
-          QuestionPair(left: 's9', right: '9 Bamboo'),
+          QuestionPair(left: '{{s1}}', right: '1 Bamboo (the bird)'),
+          QuestionPair(left: '{{s5}}', right: '5 Bamboo'),
+          QuestionPair(left: '{{s9}}', right: '9 Bamboo'),
         ],
         explanation:
             'Bamboo tiles run 1 to 9, and the 1 Bamboo is drawn as a bird.',
@@ -900,7 +902,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         correctIndexes: [0, 2, 4],
         explanation:
-            'East, South and North are Winds; red and green are Dragons.',
+            '{{east}}, {{south}} and {{north}} are Winds; {{red}} and {{green}} are Dragons.',
       ),
       QuizQuestion(
         type: QuizType.tileSelection,
@@ -1013,20 +1015,20 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         correctIndexes: [0, 2, 3],
         explanation:
-            'Red, Green and White are Dragons; east and north are Winds.',
+            '{{red}}, {{green}} and {{white}} are Dragons; {{east}} and {{north}} are Winds.',
       ),
       QuizQuestion(
         type: QuizType.matching,
-        question: 'Match each Dragon to its Chinese name.',
+        question: 'Match each Dragon tile to its Chinese name.',
         options: const [],
         correctIndex: 0,
         pairs: const [
-          QuestionPair(left: 'Red Dragon', right: '紅中'),
-          QuestionPair(left: 'Green Dragon', right: '發財'),
-          QuestionPair(left: 'White Dragon', right: '白板'),
+          QuestionPair(left: '{{red}}', right: '紅中'),
+          QuestionPair(left: '{{green}}', right: '發財'),
+          QuestionPair(left: '{{white}}', right: '白板'),
         ],
         explanation:
-            'The three Dragons are 紅中 (red), 發財 (green) and 白板 (white).',
+            'The three Dragons are {{red}} 紅中 (Red), {{green}} 發財 (Green) and {{white}} 白板 (White).',
       ),
       QuizQuestion(
         type: QuizType.tileSelection,
@@ -1135,7 +1137,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         correctIndexes: [0, 1, 3],
         explanation:
-            'Spring, Plum and Chrysanthemum are Flowers; east is a Wind and red is a Dragon.',
+            '{{f_spring}}, {{f_plum}} and {{f_chrys}} are Flowers; {{east}} is a Wind and {{red}} is a Dragon.',
       ),
       QuizQuestion(
         type: QuizType.matching,
@@ -1220,7 +1222,8 @@ final List<Lesson> defaultLessons = [
             '108 suited + 16 Winds + 12 Dragons + 8 Flowers = 144 tiles.',
       ),
       QuizQuestion(
-        question: 'Arrange these tile types by quantity (most to fewest)',
+        question:
+            'Arrange these tile families by total count in a 144-tile set (most to fewest).',
         options: [],
         correctIndex: 0,
         type: QuizType.tileOrdering,
@@ -1243,7 +1246,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         correctIndexes: [0, 2, 3],
         explanation:
-            'Winds and Dragons are honors; m1 and s9 are suited tiles.',
+            'Winds and Dragons are honors; {{m1}} and {{s9}} are suited tiles.',
       ),
       QuizQuestion(
         type: QuizType.matching,
@@ -1251,13 +1254,13 @@ final List<Lesson> defaultLessons = [
         options: const [],
         correctIndex: 0,
         pairs: const [
-          QuestionPair(left: 'm5', right: 'Characters'),
-          QuestionPair(left: 'p5', right: 'Circles'),
-          QuestionPair(left: 's5', right: 'Bamboo'),
-          QuestionPair(left: 'white', right: 'Dragon'),
+          QuestionPair(left: '{{m5}}', right: 'Characters'),
+          QuestionPair(left: '{{p5}}', right: 'Circles'),
+          QuestionPair(left: '{{s5}}', right: 'Bamboo'),
+          QuestionPair(left: '{{white}}', right: 'Dragon'),
         ],
         explanation:
-            'The letter in the tile id names the family: m Characters, p Circles, s Bamboo; white is a Dragon.',
+            '{{m5}} is Characters, {{p5}} is Circles, {{s5}} is Bamboo, and {{white}} is a Dragon (honor tile).',
       ),
       QuizQuestion(
         type: QuizType.tileOrdering,
@@ -2517,10 +2520,10 @@ final List<Lesson> defaultLessons = [
         options: const [],
         correctIndex: 0,
         pairs: const [
-          QuestionPair(left: 's5 and s6', right: 's4 or s7'),
-          QuestionPair(left: 'm8 and m9', right: 'm7 only'),
-          QuestionPair(left: 'p1 and p2', right: 'p3 only'),
-          QuestionPair(left: 'east and east', right: 'No Chow is possible'),
+          QuestionPair(left: '{{s5}} {{s6}}', right: '{{s4}} or {{s7}}'),
+          QuestionPair(left: '{{m8}} {{m9}}', right: '{{m7}} only'),
+          QuestionPair(left: '{{p1}} {{p2}}', right: '{{p3}} only'),
+          QuestionPair(left: '{{east}} {{east}}', right: 'No Chow is possible'),
         ],
         explanation:
             'A run stays inside 1 to 9 in one suit, so 8-9 takes only 7, 1-2 takes only 3, and honour tiles cannot be chowed.',
@@ -2952,11 +2955,14 @@ final List<Lesson> defaultLessons = [
             'When the wall is exhausted with no winner, the hand is a draw (流局). No points are exchanged.',
       ),
       QuizQuestion(
-        question: 'Arrange the claim priority from highest to lowest',
-        options: [],
+        question: 'Which claim priority order is correct from highest to lowest?',
+        options: [
+          'Win > Kong / Pong > Chow',
+          'Chow > Pong / Kong > Win',
+          'Kong > Win > Pong > Chow',
+          'All claims have equal priority',
+        ],
         correctIndex: 0,
-        type: QuizType.tileOrdering,
-        tiles: ['red', 'east', 's1'],
         explanation:
             'Win (highest priority) → Pong/Kong (middle) → Chow (lowest priority).',
       ),
@@ -3124,7 +3130,7 @@ final List<Lesson> defaultLessons = [
           QuestionPair(left: 'Thirteen Orphans (十三么)', right: '10 Faan'),
         ],
         explanation:
-            'These are the Gary values: 自摸 1, 混一色 3, 清一色 7, and 十三么 is a limit hand at 10.',
+            'Under Hong Kong rules: 自摸 is 1 Faan, 混一色 is 3, 清一色 is 7, and 十三么 is a limit hand at 10.',
       ),
       QuizQuestion(
         type: QuizType.singleChoice,
@@ -3475,7 +3481,7 @@ final List<Lesson> defaultLessons = [
           ),
         ],
         explanation:
-            'All three are 1-Faan winning-method bonuses in the Gary rules.',
+            'All three are 1-Faan winning-method bonuses in Hong Kong Mahjong.',
       ),
       QuizQuestion(
         type: QuizType.singleChoice,
@@ -4110,7 +4116,7 @@ final List<Lesson> defaultLessons = [
       DialogueMessage(
         speaker: 'mj',
         text:
-            'More achievable: Half Flush with All Pongs, or Mixed Terminals (混老頭) — terminals + honors, worth around 5-6 Faan.',
+            'More achievable: Mixed One Suit with All Pongs (6 Faan), or Mixed Terminals (花么) — terminals + honors (花么 1 Faan + All Pongs 3 Faan = 4 Faan).',
       ),
     ],
     questions: [
@@ -4672,7 +4678,8 @@ final List<Lesson> defaultLessons = [
         options: const [],
         correctIndex: 0,
         acceptedAnswers: ['1', 'one', '1 faan', 'one faan'],
-        explanation: '槓上自摸 is a 1-Faan pattern on the Gary Faan list.',
+        explanation:
+            '槓上自摸 is a 1-Faan pattern on the Hong Kong Faan chart.',
       ),
       QuizQuestion(
         type: QuizType.multiChoice,
@@ -5402,7 +5409,7 @@ final List<Lesson> defaultLessons = [
       DialogueMessage(
         speaker: 'mj',
         text:
-            'Heavenly Hand (天糊): The dealer wins on their initial 14 tiles! Earthly Hand (地糊): Non-dealer wins on their first draw. Both are instant limit!',
+            'Heavenly Hand (天糊): The dealer wins on their initial 14 tiles! Earthly Hand (地糊): A non-dealer starts ready and wins on the dealer\'s first discard. Both are instant limit!',
       ),
       DialogueMessage(
         speaker: 'mj',
@@ -5531,7 +5538,7 @@ final List<Lesson> defaultLessons = [
       DialogueMessage(
         speaker: 'mj',
         text:
-            'Dealer rotation: If East wins (by discard or self-draw), they stay as dealer for the next hand (連莊). If East does not win, the dealer position rotates clockwise to the next player.',
+            'Dealer rotation: If East wins (by discard or self-draw), they stay as dealer for the next hand (連莊). If East does not win, the dealer position rotates counter-clockwise to the next player.',
       ),
       DialogueMessage(
         speaker: 'mj',
@@ -5977,7 +5984,8 @@ final List<Lesson> defaultLessons = [
             'Fresh middle tiles (4,5,6) connect to the most sequences and haven\'t been seen — maximum danger!',
       ),
       QuizQuestion(
-        question: 'Rank these from safest to most dangerous to discard',
+        question:
+            'Assuming {{east}} was already discarded earlier and the others are fresh, rank these from safest to most dangerous to discard.',
         options: [],
         correctIndex: 0,
         type: QuizType.tileOrdering,
@@ -6128,7 +6136,7 @@ final List<Lesson> defaultLessons = [
         ],
         correctIndex: 1,
         explanation:
-            'A draw costs you nothing. Dealing into a big hand (7+ Faan) could cost you \$128+!',
+            'A draw costs you nothing. Dealing into a big hand (7 to 10 Faan) could cost you up to 128 points!',
       ),
       QuizQuestion(
         type: QuizType.multiChoice,
@@ -6230,7 +6238,7 @@ final List<Lesson> defaultLessons = [
       DialogueMessage(
         speaker: 'mj',
         text:
-            'Broader waits = higher chance of winning. A 3-sided wait (三面聽) is amazing! Example: {{m3}}{{m4}}{{m5}}{{m6}} waiting for {{m2}}, {{m4}}, or {{m7}}.',
+            'Broader waits = higher chance of winning. A 3-sided wait (三面聽) is amazing! Example: {{m3}}{{m4}}{{m5}}{{m6}}{{m7}} waiting for {{m2}}, {{m5}}, or {{m8}}.',
       ),
       DialogueMessage(
         speaker: 'mj',
@@ -6521,11 +6529,14 @@ final List<Lesson> defaultLessons = [
       ),
       QuizQuestion(
         question:
-            'Rank these strategies from most aggressive to most defensive',
-        options: [],
+            'Which order ranks these strategies from most aggressive to most defensive?',
+        options: [
+          'Fast play / calling melds → Balanced concealed play → Full fold / defense',
+          'Full fold / defense → Balanced concealed play → Fast play / calling melds',
+          'Balanced concealed play → Fast play / calling melds → Full fold / defense',
+          'Fast play / calling melds → Full fold / defense → Balanced concealed play',
+        ],
         correctIndex: 0,
-        type: QuizType.tileOrdering,
-        tiles: ['red', 'east', 's1'],
         explanation:
             'Fast play/calling melds (most aggressive) → Balanced concealed play (middle) → Full fold/defense (most defensive).',
       ),
@@ -7229,11 +7240,14 @@ final List<Lesson> defaultLessons = [
       ),
       QuizQuestion(
         question:
-            'Rank these Kong types from least to most information revealed',
-        options: [],
+            'Which order ranks these Kong types from least to most information revealed?',
+        options: [
+          'Concealed Kong → Supplemental Kong → Exposed Kong',
+          'Exposed Kong → Supplemental Kong → Concealed Kong',
+          'Supplemental Kong → Concealed Kong → Exposed Kong',
+          'All three Kong types reveal the same information',
+        ],
         correctIndex: 0,
-        type: QuizType.tileOrdering,
-        tiles: ['m1', 'east', 's5'],
         explanation:
             'Concealed Kong (face-down, least info) → Supplemental Kong (adds to known Pong) → Exposed Kong (all face-up, most info).',
       ),
@@ -7264,7 +7278,7 @@ final List<Lesson> defaultLessons = [
         pairs: const [
           QuestionPair(
             left: 'Decoy discard',
-            right: 'Selling a suit you do not actually want',
+            right: 'Pretending to give up a suit you actually want',
           ),
           QuestionPair(
             left: 'Delayed kong',
@@ -7538,7 +7552,7 @@ final List<Lesson> defaultLessons = [
       QuizQuestion(
         type: QuizType.fillBlank,
         question:
-            'In 半銃制 scoring, a 3-Faan hand won on a discard pays the discarder how many points?',
+            'In 半銃制 scoring, a 3-Faan hand won on a discard costs the discarder how many points?',
         options: const [],
         correctIndex: 0,
         acceptedAnswers: ['8', 'eight', '8 points'],
@@ -7784,11 +7798,14 @@ final List<Lesson> defaultLessons = [
       ),
       QuizQuestion(
         question:
-            'Rank end-game strategies from most conservative to most aggressive',
-        options: [],
+            'Which order ranks these end-game strategies from most conservative to most aggressive?',
+        options: [
+          'Fold → Self-draw only → Push',
+          'Push → Self-draw only → Fold',
+          'Self-draw only → Fold → Push',
+          'Fold → Push → Self-draw only',
+        ],
         correctIndex: 0,
-        type: QuizType.tileOrdering,
-        tiles: ['east', 'p1', 'm5'],
         explanation:
             'Fold (0% risk) → Self-draw only (moderate) → Push (highest risk, highest reward).',
       ),
@@ -8132,7 +8149,7 @@ final List<Lesson> defaultLessons = [
         type: QuizType.tileSelection,
         question:
             'Your hand is {{s2}}{{s3}}{{s4}}{{s5}}{{s6}}{{s7}}{{s8}}{{east}}{{east}}{{red}}{{m1}}{{p9}}{{p9}} and you are steering toward Mixed One Suit. Which tile should leave first?',
-        options: ['{{m1}}', '{{red}}', '{{p9}}', '{{east}}'],
+        options: ['m1', 'red', 'p9', 'east'],
         correctIndex: 0,
         explanation:
             'Mixed One Suit keeps one suit plus honours, so the lone tile in an abandoned suit goes first while {{red}} and both pairs still hold meld potential.',
@@ -8260,8 +8277,8 @@ final List<Lesson> defaultLessons = [
             right: 'Switch to defence',
           ),
           QuestionPair(
-            left: 'An opponent with three exposed melds barely discards',
-            right: 'Treat their discards as dangerous',
+            left: 'An opponent with three exposed melds is nearly ready',
+            right: 'Stay alert and discard only safe tiles',
           ),
           QuestionPair(
             left: 'A draw turns a pair into the triplet you wanted',
@@ -8424,7 +8441,7 @@ final List<Lesson> defaultLessons = [
         type: QuizType.tileSelection,
         question:
             'Your hand is {{red}}{{red}}{{east}}{{east}}{{m2}}{{m3}}{{m4}}{{p5}}{{p6}}{{p7}}{{s3}}{{s4}}{{s9}}. An opponent discards one of the tiles below. Which claim is worth taking?',
-        options: ['{{red}}', '{{p8}}', '{{m1}}', '{{s9}}'],
+        options: ['red', 'p8', 'm1', 's9'],
         correctIndex: 0,
         explanation:
             'The dragon Pong adds 1 Faan and says nothing about your suit, while {{p8}} and {{m1}} would break a finished meld and {{s9}} cannot be claimed at all.',
@@ -8441,7 +8458,7 @@ final List<Lesson> defaultLessons = [
         ],
         correctIndex: 0,
         explanation:
-            'Only a claimed chow, pong or exposed kong breaks 門前清, and an ankan is not a claim.',
+            'Only a claimed chow, pong or exposed kong breaks 門前清, and a concealed kong (暗槓) is not a claim.',
       ),
     ],
   ),
@@ -8515,7 +8532,7 @@ final List<Lesson> defaultLessons = [
         type: QuizType.tileSelection,
         question:
             'Your hand is {{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{m7}}{{p2}}{{p3}}{{s5}}{{s6}}{{s7}}{{east}}{{east}}{{red}}. Which tile should you discard?',
-        options: ['{{red}}', '{{p2}}', '{{east}}', '{{m5}}'],
+        options: ['red', 'p2', 'east', 'm5'],
         correctIndex: 0,
         explanation:
             '{{red}} is the only tile with no pair and no neighbour, so cutting it leaves three melds, the pair {{east}}{{east}} and the {{p2}}{{p3}} wait.',
@@ -8792,7 +8809,7 @@ final List<Lesson> defaultLessons = [
         pairs: const [
           QuestionPair(
             left: 'Three exposed melds, none of them honours',
-            right: 'Their hand is nearly complete, so their discards are risky',
+            right: 'Their hand is nearly complete, so discarding live tiles is risky',
           ),
           QuestionPair(
             left: 'Four different honour tiles already discarded',
@@ -9344,7 +9361,7 @@ final List<Lesson> defaultLessons = [
       QuizQuestion(
         type: QuizType.multiChoice,
         question:
-            'Which of these statements about Gary\'s rulings are correct?',
+            'Which of these statements about Hong Kong competition rules are correct?',
         options: [
           'A complete set of four Seasons scores 2 Faan in total',
           'A concealed Kong does not break 門前清',
@@ -9377,7 +9394,7 @@ final List<Lesson> defaultLessons = [
         type: QuizType.tileSelection,
         question:
             'Your 13 tiles are {{p2}}{{p3}}{{p4}} {{p6}}{{p7}}{{p8}} {{p1}}{{p1}}{{p1}} {{p5}}{{p6}}{{p7}} {{p9}}. Which tile completes the hand?',
-        options: ['p9', 'p5', 'm9', 'east'],
+        options: ['p9', 'p2', 'm9', 'east'],
         correctIndex: 0,
         explanation:
             'Four sets are already complete, so {{p9}} pairs up to form the eyes and keeps the hand 清一色.',
@@ -11131,7 +11148,7 @@ final List<Lesson> defaultLessons = [
       DialogueMessage(
         speaker: 'mj',
         text:
-            'A concealed kong is the exception. Gary\'s ruling is that 暗槓 keeps 門前清, because nobody at the table supplied those tiles.',
+            'A concealed kong is the exception. Under Hong Kong rules, 暗槓 keeps 門前清, because nobody at the table supplied those tiles.',
       ),
       DialogueMessage(
         speaker: 'you',
@@ -11183,7 +11200,7 @@ final List<Lesson> defaultLessons = [
         ],
         correctIndex: 0,
         explanation:
-            'Gary\'s ruling is that 暗槓 keeps 門前清, because no other player gave you those tiles. Only an exposed kong 明槓 breaks the concealment.',
+            'Under Hong Kong rules, 暗槓 keeps 門前清, because no other player gave you those tiles. Only an exposed kong 明槓 breaks the concealment.',
       ),
       QuizQuestion(
         type: QuizType.multiChoice,
@@ -11597,7 +11614,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         acceptedAnswers: ['3', 'three', '3 tiles', 'three tiles'],
         explanation:
-            'You are waiting on m1, m4 and m7 — three different tiles, all of them one step from a meld.',
+            'You are waiting on {{m1}}, {{m4}} and {{m7}} — three different tiles, all of them one step from a meld.',
       ),
       QuizQuestion(
         type: QuizType.multiChoice,
@@ -11607,7 +11624,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         correctIndexes: [0, 1, 3],
         explanation:
-            'm1 makes 123, m4 makes 234 with the m2 m3 already there, and m7 makes 567 with m5 m6. p8 completes nothing.',
+            '{{m1}} makes 123, {{m4}} makes 234 with {{m2}}{{m3}} already there, and {{m7}} makes 567 with {{m5}}{{m6}}. {{p8}} completes nothing.',
       ),
       QuizQuestion(
         type: QuizType.tileSelection,
@@ -11616,7 +11633,7 @@ final List<Lesson> defaultLessons = [
         options: ['p7', 'p8', 'p6', 'm7'],
         correctIndex: 0,
         explanation:
-            'Only p7 turns p8 p9 into 789. This is called an edge wait 邊張 because it sits at the end of the suit.',
+            'Only {{p7}} turns {{p8}}{{p9}} into 789. This is called an edge wait 邊張 because it sits at the end of the suit.',
       ),
       QuizQuestion(
         type: QuizType.singleChoice,
@@ -11630,7 +11647,7 @@ final List<Lesson> defaultLessons = [
         ],
         correctIndex: 1,
         explanation:
-            'A tile sitting between two others, filling the gap, is a closed wait 坎張 — here p7 p9 waiting for p8.',
+            'A tile sitting between two others, filling the gap, is a closed wait 坎張 — here {{p7}}{{p9}} waiting for {{p8}}.',
       ),
       QuizQuestion(
         type: QuizType.singleChoice,
@@ -11644,7 +11661,7 @@ final List<Lesson> defaultLessons = [
         ],
         correctIndex: 0,
         explanation:
-            'p8 p9 can only be finished by p7, at the very edge of the suit — a closed wait has a gap with tiles on both sides.',
+            '{{p8}}{{p9}} can only be finished by {{p7}}, at the very edge of the suit — a closed wait has a gap with tiles on both sides.',
       ),
       QuizQuestion(
         type: QuizType.matching,
@@ -11654,15 +11671,15 @@ final List<Lesson> defaultLessons = [
         pairs: const [
           QuestionPair(
             left: 'Two-sided wait 兩面',
-            right: 'e.g. {{p5}}{{p6}} waiting on p4 or p7',
+            right: 'e.g. {{p5}}{{p6}} waiting on {{p4}} or {{p7}}',
           ),
           QuestionPair(
             left: 'Edge wait 邊張',
-            right: 'e.g. {{p8}}{{p9}} waiting only on p7',
+            right: 'e.g. {{p8}}{{p9}} waiting only on {{p7}}',
           ),
           QuestionPair(
             left: 'Closed wait 坎張',
-            right: 'e.g. {{p7}}{{p9}} waiting only on p8',
+            right: 'e.g. {{p7}}{{p9}} waiting only on {{p8}}',
           ),
           QuestionPair(
             left: 'Pair wait 單吊',
@@ -11680,7 +11697,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         acceptedAnswers: ['3', 'three', '3 copies', 'three copies'],
         explanation:
-            'You hold one red yourself, so the other three are still somewhere in the wall or in other hands.',
+            'You hold one {{red}} yourself, so the other three are still somewhere in the wall or in other hands.',
       ),
       QuizQuestion(
         type: QuizType.multiChoice,
@@ -11732,17 +11749,17 @@ final List<Lesson> defaultLessons = [
       QuizQuestion(
         type: QuizType.fillBlank,
         question:
-            'This hand is waiting on m1, m4 and m7. Counting every copy still in play, how many outs does it have? {{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{p5}}{{p6}}{{p7}}{{s3}}{{s4}}{{s5}}{{east}}{{east}}',
+            'This hand is waiting on {{m1}}, {{m4}} and {{m7}}. Counting every copy still in play, how many outs does it have? {{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{p5}}{{p6}}{{p7}}{{s3}}{{s4}}{{s5}}{{east}}{{east}}',
         options: const [],
         correctIndex: 0,
         acceptedAnswers: ['11', 'eleven', '11 outs', 'eleven outs'],
         explanation:
-            'Four m1, three m4 (you hold one) and four m7 make eleven live outs.',
+            'Four {{m1}}, three {{m4}} (you hold one) and four {{m7}} make eleven live outs.',
       ),
       QuizQuestion(
         type: QuizType.fillBlank,
         question:
-            'Same hand, but two m4 and one m1 have already been discarded and are visible. How many outs are left? {{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{p5}}{{p6}}{{p7}}{{s3}}{{s4}}{{s5}}{{east}}{{east}}',
+            'Same hand, but two {{m4}} and one {{m1}} have already been discarded and are visible. How many outs are left? {{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{p5}}{{p6}}{{p7}}{{s3}}{{s4}}{{s5}}{{east}}{{east}}',
         options: const [],
         correctIndex: 0,
         acceptedAnswers: ['8', 'eight', '8 outs', 'eight outs'],
@@ -11752,11 +11769,11 @@ final List<Lesson> defaultLessons = [
       QuizQuestion(
         type: QuizType.singleChoice,
         question:
-            'This hand is waiting on p1 or p4. How many live copies does it have in total? {{m1}}{{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{m7}}{{m8}}{{m9}}{{p1}}{{p2}}{{p3}}{{p4}}',
+            'This hand is waiting on {{p1}} or {{p4}}. How many live copies does it have in total? {{m1}}{{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{m7}}{{m8}}{{m9}}{{p1}}{{p2}}{{p3}}{{p4}}',
         options: ['4', '6', '8', '11'],
         correctIndex: 1,
         explanation:
-            'You hold one p1 and one p4, so three of each remain: six outs.',
+            'You hold one {{p1}} and one {{p4}}, so three of each remain: six outs.',
       ),
       QuizQuestion(
         type: QuizType.matching,
@@ -11775,12 +11792,12 @@ final List<Lesson> defaultLessons = [
             right: '39 outs',
           ),
           QuestionPair(
-            left: 'Seven pairs, holding six pairs and a single',
+            left: 'Single pair wait (four melds plus one lone tile)',
             right: '3 outs',
           ),
           QuestionPair(
             left:
-                'The mixed hand waiting m1, m4, m7 {{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{p5}}{{p6}}{{p7}}{{s3}}{{s4}}{{s5}}{{east}}{{east}}',
+                'The mixed hand waiting on {{m1}}, {{m4}}, {{m7}} {{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{p5}}{{p6}}{{p7}}{{s3}}{{s4}}{{s5}}{{east}}{{east}}',
             right: '11 outs',
           ),
         ],
@@ -11823,7 +11840,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         acceptedAnswers: ['23', 'twenty-three', 'twenty three', '23 outs'],
         explanation:
-            'Nine waits, with one of every tile already in hand: 9 x 4 minus the six duplicate copies you hold leaves 23.',
+            'All nine ranks total 36 copies (9 × 4), and you already hold 13 of them in hand, leaving 23 live outs.',
       ),
       QuizQuestion(
         type: QuizType.tileSelection,
@@ -11832,7 +11849,7 @@ final List<Lesson> defaultLessons = [
         options: ['p8', 'p7', 'p9', 'p6'],
         correctIndex: 0,
         explanation:
-            'p8 fills the gap between p7 and p9 — four copies are live, so it is four outs.',
+            '{{p8}} fills the gap between {{p7}} and {{p9}} — four copies are live, so it is four outs.',
       ),
     ],
   ),
@@ -11872,20 +11889,20 @@ final List<Lesson> defaultLessons = [
         type: QuizType.singleChoice,
         question:
             'These fourteen tiles: {{m2}}{{m4}}{{m5}}{{m6}}{{m7}}{{m8}}{{p6}}{{p7}}{{p8}}{{s2}}{{s3}}{{s4}}{{east}}{{east}}. Which discard keeps the most outs?',
-        options: ['The m2', 'The m5', 'The m8', 'An east'],
+        options: ['Discard {{m2}}', 'Discard {{m5}}', 'Discard {{m8}}', 'Discard {{east}}'],
         correctIndex: 0,
         explanation:
-            'Throwing the loose m2 leaves m4 m5 m6 m7 m8, which finishes on m3, m6 or m9 for eleven live copies. Throwing the m5 or the m8 leaves only the closed wait on m3, worth four.',
+            'Throwing the loose {{m2}} leaves {{m4}}{{m5}}{{m6}}{{m7}}{{m8}}, which finishes on {{m3}}, {{m6}} or {{m9}} for eleven live copies. Throwing {{m5}} or {{m8}} leaves only the closed wait on {{m3}}, worth four.',
       ),
       QuizQuestion(
         type: QuizType.fillBlank,
         question:
-            'Same hand again: {{m2}}{{m4}}{{m5}}{{m6}}{{m7}}{{m8}}{{p6}}{{p7}}{{p8}}{{s2}}{{s3}}{{s4}}{{east}}{{east}}. After you throw the m2, how many live tiles can still finish the hand?',
+            'Same hand again: {{m2}}{{m4}}{{m5}}{{m6}}{{m7}}{{m8}}{{p6}}{{p7}}{{p8}}{{s2}}{{s3}}{{s4}}{{east}}{{east}}. After you throw {{m2}}, how many live tiles can still finish the hand?',
         options: const [],
         correctIndex: 0,
         acceptedAnswers: ['11', 'eleven', '11 outs', 'eleven outs', '11 tiles'],
         explanation:
-            'You wait on m3, m6 and m9, and you already hold one m6: four plus three plus four makes eleven.',
+            'You wait on {{m3}}, {{m6}} and {{m9}}, and you already hold one {{m6}}: four plus three plus four makes eleven.',
       ),
       QuizQuestion(
         type: QuizType.tileSelection,
@@ -11894,7 +11911,7 @@ final List<Lesson> defaultLessons = [
         options: ['m2', 'm3', 'm6', 'p3'],
         correctIndex: 0,
         explanation:
-            'Throwing one m2 keeps m2 m3 m4 m5 m6, waiting on m1, m4 and m7 for eleven outs. Throwing the m3 or the m6 breaks that block into a two-pair wait worth only four.',
+            'Throwing one {{m2}} keeps {{m2}}{{m3}}{{m4}}{{m5}}{{m6}}, waiting on {{m1}}, {{m4}} and {{m7}} for eleven outs. Throwing {{m3}} or {{m6}} breaks that block into a two-pair wait worth only four.',
       ),
       QuizQuestion(
         type: QuizType.matching,
@@ -11903,40 +11920,40 @@ final List<Lesson> defaultLessons = [
         options: const [],
         correctIndex: 0,
         pairs: const [
-          QuestionPair(left: 'Throw the m5', right: '11 live tiles'),
-          QuestionPair(left: 'Throw the m2', right: '7 live tiles'),
-          QuestionPair(left: 'Throw the m6', right: '4 live tiles'),
+          QuestionPair(left: 'Throw {{m5}}', right: '11 live tiles'),
+          QuestionPair(left: 'Throw {{m2}}', right: '7 live tiles'),
+          QuestionPair(left: 'Throw {{m6}}', right: '4 live tiles'),
           QuestionPair(
-            left: 'Throw an east',
+            left: 'Throw {{east}}',
             right: '0 live tiles, the hand stops waiting',
           ),
         ],
         explanation:
-            'The m5 is the spare tile inside the run, throwing the m2 leaves the two-sided wait on m4 and m7, throwing the m6 leaves only the m5 and east pair wait, and dropping an east leaves no wait at all.',
+            '{{m5}} is the spare tile inside the run, throwing {{m2}} leaves the two-sided wait on {{m4}} and {{m7}}, throwing {{m6}} leaves only the {{m5}} and {{east}} pair wait, and dropping {{east}} leaves no wait at all.',
       ),
       QuizQuestion(
         type: QuizType.singleChoice,
         question:
-            'You hold {{m2}}{{m3}}{{m4}}{{m5}}{{m5}}{{m6}}{{p2}}{{p3}}{{p4}}{{s6}}{{s7}}{{s8}}{{east}}{{east}}. Two players at the table argue over the m2 and the m6. Which discard is better?',
+            'You hold {{m2}}{{m3}}{{m4}}{{m5}}{{m5}}{{m6}}{{p2}}{{p3}}{{p4}}{{s6}}{{s7}}{{s8}}{{east}}{{east}}. Two players at the table argue over {{m2}} and {{m6}}. Which discard is better?',
         options: [
-          'The m2, because it leaves seven live tiles against four and both discards keep the hand waiting',
-          'The m6, because a pair wait is tidier than a two-sided wait',
+          '{{m2}}, because it leaves seven live tiles against four and both discards keep the hand waiting',
+          '{{m6}}, because a pair wait is tidier than a two-sided wait',
           'Either one, since both cost the same number of outs',
           'Neither, because this hand can never reach a wait',
         ],
         correctIndex: 0,
         explanation:
-            'Throwing the m2 leaves the two-sided wait on m4 and m7 for seven live tiles. Throwing the m6 leaves the two-pair wait on m5 and east for four, and you are holding both of those pairs.',
+            'Throwing {{m2}} leaves the two-sided wait on {{m4}} and {{m7}} for seven live tiles. Throwing {{m6}} leaves the two-pair wait on {{m5}} and {{east}} for four, and you are holding both of those pairs.',
       ),
       QuizQuestion(
         type: QuizType.fillBlank,
         question:
-            'Back to {{m2}}{{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{p3}}{{p4}}{{p5}}{{s7}}{{s8}}{{s9}}{{east}}{{east}}. If you throw one m3 instead, you end up waiting on the m2 and the east. How many live tiles is that wait?',
+            'Back to {{m2}}{{m2}}{{m3}}{{m4}}{{m5}}{{m6}}{{p3}}{{p4}}{{p5}}{{s7}}{{s8}}{{s9}}{{east}}{{east}}. If you throw one {{m3}} instead, you end up waiting on {{m2}} and {{east}}. How many live tiles is that wait?',
         options: const [],
         correctIndex: 0,
         acceptedAnswers: ['4', 'four', '4 outs', 'four outs', '4 tiles'],
         explanation:
-            'You are already holding two m2 and two east, so only two copies of each remain in the game: four in total.',
+            'You are already holding two {{m2}} and two {{east}}, so only two copies of each remain in the game: four in total.',
       ),
       QuizQuestion(
         type: QuizType.tileOrdering,
@@ -11946,7 +11963,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         tiles: const ['m6', 'm2', 'm5'],
         explanation:
-            'Throwing the m6 leaves four live tiles, throwing the m2 leaves seven, and throwing the spare m5 leaves eleven.',
+            'Throwing {{m6}} leaves four live tiles, throwing {{m2}} leaves seven, and throwing the spare {{m5}} leaves eleven.',
       ),
       QuizQuestion(
         type: QuizType.multiChoice,
@@ -11979,7 +11996,7 @@ final List<Lesson> defaultLessons = [
       DialogueMessage(
         speaker: 'mj',
         text:
-            'An exposed pung names a suit. A kong takes four copies out of the game. A player who throws nothing but pin for three rounds is telling you pin is not what he needs.',
+            'An exposed pung names a suit. A kong takes four copies out of the game. A player who throws nothing but Circles for three rounds is telling you Circles is not what he needs.',
       ),
       DialogueMessage(
         speaker: 'you',
@@ -12001,7 +12018,7 @@ final List<Lesson> defaultLessons = [
       QuizQuestion(
         type: QuizType.singleChoice,
         question:
-            'The player across the table has two character pungs exposed and has thrown nothing but pin and bamboo for the last four rounds. What does that tell you?',
+            'The player across the table has two character pungs exposed and has thrown nothing but Circles and Bamboo for the last four rounds. What does that tell you?',
         options: [
           'Characters are the suit he is collecting, so a live character tile is the dangerous discard',
           'Characters are safe, because he already has two pungs of them',
@@ -12015,40 +12032,40 @@ final List<Lesson> defaultLessons = [
       QuizQuestion(
         type: QuizType.singleChoice,
         question:
-            'He then declares a kong of the {{p5}}. What has that done to the p5?',
+            'He then declares a kong of {{p5}}. What has that done to {{p5}}?',
         options: [
-          'All four copies are locked in his meld, so the tile can never finish anyone\'s hand and is safe to throw',
-          'It earns him a faan, so the p5 is now the most dangerous tile on the table',
-          'The p5 becomes a wild tile for the rest of the round',
-          'The p5 stays live in the wall for the other players to draw',
+          'All four copies are locked in his meld, so no copies remain and {{p5}} can never finish anyone\'s hand',
+          'It earns him a faan, so {{p5}} is now the most dangerous tile on the table',
+          '{{p5}} becomes a wild tile for the rest of the round',
+          '{{p5}} stays live in the wall for the other players to draw',
         ],
         correctIndex: 0,
         explanation:
-            'A kong puts all four copies of that tile into one meld, so the tile cannot come again. It also cannot be anyone\'s winning tile, which makes it the safest thing in your hand.',
+            'A kong puts all four copies of {{p5}} into one meld, so no more copies exist in the wall or in any hand and it can never complete anyone\'s wait.',
       ),
       QuizQuestion(
         type: QuizType.singleChoice,
         question:
-            'Your hand {{m2}}{{m3}}{{m4}}{{m6}}{{m7}}{{m8}}{{s3}}{{s4}}{{s5}}{{east}}{{east}}{{p6}}{{p7}} is waiting on the p5 and the p8. He has just konged the p5. What is your real wait now?',
+            'Your hand {{m2}}{{m3}}{{m4}}{{m6}}{{m7}}{{m8}}{{s3}}{{s4}}{{s5}}{{east}}{{east}}{{p6}}{{p7}} is waiting on {{p5}} and {{p8}}. He has just konged {{p5}}. What is your real wait now?',
         options: [
-          'The p8 alone, because every p5 is in his meld',
-          'The p5 and the p8, unchanged',
-          'The p5 alone, because a kong keeps the tile in play',
+          '{{p8}} alone, because every {{p5}} is in his meld',
+          '{{p5}} and {{p8}}, unchanged',
+          '{{p5}} alone, because a kong keeps the tile in play',
           'Neither, because your hand is dead',
         ],
         correctIndex: 0,
         explanation:
-            'The shape still reads as p5 and p8, but a kong removes every copy of the p5 from the wall. Only the p8 can still arrive.',
+            'The shape still reads as {{p5}} and {{p8}}, but a kong removes every copy of {{p5}} from the wall. Only {{p8}} can still arrive.',
       ),
       QuizQuestion(
         type: QuizType.fillBlank,
         question:
-            'Now the hand {{m3}}{{m4}}{{m5}}{{m6}}{{m6}}{{m7}}{{p2}}{{p3}}{{p4}}{{s6}}{{s7}}{{s8}}{{east}}{{east}}, with the table set aside for a moment. If you throw one m6, how many live tiles finish the hand?',
+            'Now the hand {{m3}}{{m4}}{{m5}}{{m6}}{{m6}}{{m7}}{{p2}}{{p3}}{{p4}}{{s6}}{{s7}}{{s8}}{{east}}{{east}}, with the table set aside for a moment. If you throw one {{m6}}, how many live tiles finish the hand?',
         options: const [],
         correctIndex: 0,
         acceptedAnswers: ['11', 'eleven', '11 outs', 'eleven outs', '11 tiles'],
         explanation:
-            'The run m3 m4 m5 m6 m7 waits on m2, m5 and m8, and you are holding one m5: four plus three plus four makes eleven.',
+            'The run {{m3}}{{m4}}{{m5}}{{m6}}{{m7}} waits on {{m2}}, {{m5}} and {{m8}}, and you are holding one {{m5}}: four plus three plus four makes eleven.',
       ),
       QuizQuestion(
         type: QuizType.multiChoice,
@@ -12077,17 +12094,17 @@ final List<Lesson> defaultLessons = [
                 'He is locked into characters, so live character tiles are dangerous',
           ),
           QuestionPair(
-            left: 'A declared kong of the p5',
-            right: 'Every p5 is gone, so the p5 is dead and safe',
+            left: 'A declared kong of {{p5}}',
+            right: 'All four {{p5}} are gone, so no one can wait on {{p5}}',
           ),
           QuestionPair(
-            left: 'He threw the m3 twice in the first two rounds',
+            left: 'He threw {{m3}} twice in the first two rounds',
             right:
-                'The m3 has already passed him twice, so it is close to safe',
+                '{{m3}} has already passed him twice, so it is relatively safe',
           ),
           QuestionPair(
-            left: 'Nothing but pin in his pond for three rounds',
-            right: 'Pin is the suit he does not need',
+            left: 'Nothing but Circles in his discards for three rounds',
+            right: 'Circles is the suit he does not need',
           ),
         ],
         explanation:
@@ -12096,16 +12113,16 @@ final List<Lesson> defaultLessons = [
       QuizQuestion(
         type: QuizType.singleChoice,
         question:
-            'You hold {{m3}}{{m4}}{{m5}}{{m6}}{{m6}}{{m7}}{{p2}}{{p3}}{{p4}}{{s6}}{{s7}}{{s8}}{{east}}{{east}}. The player across from you has two character pungs exposed, has thrown the m3 twice, and has never thrown an m6. Which one do you throw?',
+            'You hold {{m3}}{{m4}}{{m5}}{{m6}}{{m6}}{{m7}}{{p2}}{{p3}}{{p4}}{{s6}}{{s7}}{{s8}}{{east}}{{east}}. The player across from you has two character pungs exposed, has thrown {{m3}} twice, and has never thrown {{m6}}. Which one do you throw?',
         options: [
-          'The m3: seven live tiles instead of eleven, but it is the tile that has already passed him twice',
-          'The m6: eleven live tiles is far too much to give up',
-          'The m7: four live tiles keeps the hand smallest',
-          'An east: give up the wait and play safe',
+          '{{m3}}: seven live tiles instead of eleven, but it has already passed him twice',
+          '{{m6}}: eleven live tiles is far too much to give up',
+          '{{m7}}: four live tiles keeps the hand smallest',
+          '{{east}}: give up the wait and play safe',
         ],
         correctIndex: 0,
         explanation:
-            'Throwing the m3 leaves the m5 and m8 wait with seven live tiles, while the m6 would leave eleven. But the m6 is a live middle tile in the suit he is collecting, so giving up four outs to throw the tile he has already passed twice is the right price.',
+            'Throwing {{m3}} leaves the {{m5}} and {{m8}} wait with seven live tiles, while {{m6}} would leave eleven. But {{m6}} is a live middle tile in the suit he is collecting, so giving up four outs to throw the tile he has already passed twice is the right price.',
       ),
       QuizQuestion(
         type: QuizType.tileSelection,
@@ -12114,7 +12131,7 @@ final List<Lesson> defaultLessons = [
         options: ['p3', 'm6', 'east', 's8'],
         correctIndex: 0,
         explanation:
-            'A tile he has thrown within this turn cannot be his winning tile until he draws again. That is absolute safety, and it is why your own p3 is the free discard for this turn only.',
+            'A tile he has thrown within this turn cannot be his winning tile until he draws again. That is absolute safety, and it is why your own {{p3}} is the free discard for this turn only.',
       ),
     ],
   ),
@@ -12218,7 +12235,7 @@ final List<Lesson> defaultLessons = [
         options: [
           'Your hand is stuck at 2 faan and cannot be declared on a discard',
           'An opponent has two exposed dragon melds and a pair of the third dragon',
-          'An opponent has thrown away two whole suits and kept only pins',
+          'An opponent has thrown away two whole suits and kept only Circles',
           'Your wait is wide, with every copy still live',
         ],
         correctIndex: 0,
@@ -12303,7 +12320,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 0,
         acceptedAnswers: ['3', 'three', '3 tiles', 'three tiles'],
         explanation:
-            'The m3 to m7 block finishes on m2, m5 or m8, so three different tiles complete the hand.',
+            'The {{m3}} to {{m7}} block finishes on {{m2}}, {{m5}} or {{m8}}, so three different tiles complete the hand.',
       ),
       QuizQuestion(
         type: QuizType.multiChoice,
@@ -12313,7 +12330,7 @@ final List<Lesson> defaultLessons = [
         correctIndex: 1,
         correctIndexes: [1, 3],
         explanation:
-            'm5 turns the block into 345 plus 567, and m8 turns it into 345 plus 678; m1 has no m2 to sit beside and p9 is the wrong suit.',
+            '{{m5}} turns the block into 345 plus 567, and {{m8}} turns it into 345 plus 678; {{m1}} has no {{m2}} to sit beside and {{p9}} is the wrong suit.',
       ),
       QuizQuestion(
         type: QuizType.singleChoice,
@@ -12322,7 +12339,7 @@ final List<Lesson> defaultLessons = [
         options: ['8', '11', '12', '13'],
         correctIndex: 1,
         explanation:
-            'Four m2, three m5 because you hold one, and four m8 add up to eleven live outs.',
+            'Four {{m2}}, three {{m5}} because you hold one, and four {{m8}} add up to eleven live outs.',
       ),
       QuizQuestion(
         type: QuizType.tileSelection,
@@ -12331,17 +12348,17 @@ final List<Lesson> defaultLessons = [
         options: ['s5', 's4', 'east', 'm2'],
         correctIndex: 0,
         explanation:
-            'Throwing s5 leaves the s4 s5 two-sided wait on s3 or s6 for eight outs; throwing s4 collapses it into a pair wait on s5 or east worth four.',
+            'Throwing {{s5}} leaves the {{s4}}{{s5}} two-sided wait on {{s3}} or {{s6}} for eight outs; throwing {{s4}} collapses it into a pair wait on {{s5}} or {{east}} worth four.',
       ),
       QuizQuestion(
         type: QuizType.singleChoice,
         question:
-            'The hand above will score 平糊 plus 無花, two faan. Throwing s5 keeps eight outs on s3 and s6, but the player on your right has two exposed bamboo melds and has discarded nothing but pins and honours. What is the right play?',
+            'The hand above will score 平糊 plus 無花, two faan. Throwing {{s5}} keeps eight outs on {{s3}} and {{s6}}, but the player on your right has two exposed Bamboo melds and has discarded nothing but Circles and honours. What is the right play?',
         options: [
-          'Throw s5 and push, because eight outs is a strong wait',
-          'Throw s4 and keep the four-out pair wait',
+          'Throw {{s5}} and push, because eight outs is a strong wait',
+          'Throw {{s4}} and keep the four-out pair wait',
           'Fold: throw the safest tile, because this hand cannot be declared on a discard at all',
-          'Throw m2 and keep both the s4 s5 wait and the s5 pair',
+          'Throw {{m2}} and keep both the {{s4}}{{s5}} wait and the {{s5}} pair',
         ],
         correctIndex: 2,
         explanation:

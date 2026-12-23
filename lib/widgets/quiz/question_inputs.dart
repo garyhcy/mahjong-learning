@@ -217,45 +217,13 @@ class ChoiceInput extends StatelessWidget implements QuestionInput {
                                 ),
                             ],
                           )
-                        : Row(
-                            children: [
-                              _SelectionMark(
-                                isSelected: isSelected,
-                                multiSelect: multiSelect,
-                                isWrong: isWrongSelected,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text.rich(
-                                  TextSpan(
-                                    children: parseTileMarkers(
-                                      option,
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: feedback &&
-                                              !isSelected &&
-                                              !isCorrectOption
-                                          ? LudiColors.inkMuted
-                                          : isWrongSelected
-                                          ? LudiColors.coralText
-                                          : LudiColors.ink,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (feedback && isCorrectOption)
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: LudiColors.jade,
-                                  size: 22,
-                                ),
-                              if (isWrongSelected)
-                                const Icon(
-                                  Icons.cancel_rounded,
-                                  color: LudiColors.coral,
-                                  size: 22,
-                                ),
-                            ],
+                        : _buildChoiceContentRow(
+                            option: option,
+                            isSelected: isSelected,
+                            multiSelect: multiSelect,
+                            isWrongSelected: isWrongSelected,
+                            isCorrectOption: isCorrectOption,
+                            feedback: feedback,
                           ),
                   ),
                 ),
@@ -263,11 +231,75 @@ class ChoiceInput extends StatelessWidget implements QuestionInput {
             ),
           );
         }),
-        const SizedBox(height: 10),
-        SubmitButton(
-          label: _bi('Submit Answer', '提交答案'),
-          onPressed: canSubmit ? config.onSubmit : null,
+        if (!config.feedbackActive) ...[
+          const SizedBox(height: 10),
+          SubmitButton(
+            label: _bi('Submit Answer', '提交答案'),
+            onPressed: canSubmit ? config.onSubmit : null,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildChoiceContentRow({
+    required String option,
+    required bool isSelected,
+    required bool multiSelect,
+    required bool isWrongSelected,
+    required bool isCorrectOption,
+    required bool feedback,
+  }) {
+    final pureTiles = extractOnlyTileCodes(option);
+    return Row(
+      children: [
+        _SelectionMark(
+          isSelected: isSelected,
+          multiSelect: multiSelect,
+          isWrong: isWrongSelected,
         ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: pureTiles != null
+              ? Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final code in pureTiles)
+                      MahjongTile(
+                        tileId: code,
+                        size: pureTiles.length == 1 ? 44 : 36,
+                      ),
+                  ],
+                )
+              : Text.rich(
+                  TextSpan(
+                    children: parseTileMarkers(
+                      option,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: feedback && !isSelected && !isCorrectOption
+                          ? LudiColors.inkMuted
+                          : isWrongSelected
+                          ? LudiColors.coralText
+                          : LudiColors.ink,
+                    ),
+                  ),
+                ),
+        ),
+        if (feedback && isCorrectOption)
+          const Icon(
+            Icons.check_circle_rounded,
+            color: LudiColors.jade,
+            size: 22,
+          ),
+        if (isWrongSelected)
+          const Icon(
+            Icons.cancel_rounded,
+            color: LudiColors.coral,
+            size: 22,
+          ),
       ],
     );
   }
@@ -468,11 +500,13 @@ class TileOrderingInput extends StatelessWidget implements QuestionInput {
                   },
                 ),
         ),
-        const SizedBox(height: 16),
-        SubmitButton(
-          label: AppI18n.t('quiz.tileOrdering.submit'),
-          onPressed: config.feedbackActive ? null : config.onSubmit,
-        ),
+        if (!config.feedbackActive) ...[
+          const SizedBox(height: 16),
+          SubmitButton(
+            label: AppI18n.t('quiz.tileOrdering.submit'),
+            onPressed: config.onSubmit,
+          ),
+        ],
       ],
     );
   }
@@ -691,24 +725,25 @@ class _FillBlankInputState extends State<FillBlankInput> {
                       color: LudiColors.jadeDeep,
                     ),
                   ),
-                  TextSpan(
-                    text: correctText,
-                    style: ludiFont(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: LudiColors.ink,
-                    ),
+                  ...parseTileMarkers(
+                    correctText,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: LudiColors.ink,
+                    tileSize: 24,
                   ),
                 ],
               ),
             ),
           ),
         ],
-        const SizedBox(height: 16),
-        SubmitButton(
-          label: _bi('Submit Answer', '提交答案'),
-          onPressed: widget.canSubmit ? config.onSubmit : null,
-        ),
+        if (!feedback) ...[
+          const SizedBox(height: 16),
+          SubmitButton(
+            label: _bi('Submit Answer', '提交答案'),
+            onPressed: widget.canSubmit ? config.onSubmit : null,
+          ),
+        ],
       ],
     );
   }
@@ -742,11 +777,106 @@ class MatchingInput extends StatelessWidget implements QuestionInput {
     return pairs.every((p) => config.matches.containsKey(p.left));
   }
 
+  Widget _buildLeftVisual(String raw) {
+    final pureTiles = extractOnlyTileCodes(raw);
+    if (pureTiles != null) {
+      final tileSize = pureTiles.length == 1
+          ? 42.0
+          : pureTiles.length == 2
+          ? 38.0
+          : 34.0;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: LudiColors.ivoryCanvas,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: LudiColors.warmBorder, width: 1.3),
+        ),
+        child: Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final code in pureTiles)
+              MahjongTile(tileId: code, size: tileSize),
+          ],
+        ),
+      );
+    }
+
+    return Text.rich(
+      TextSpan(
+        children: parseTileMarkers(
+          raw,
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+          color: LudiColors.ink,
+          tileSize: 32,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRightChoiceContent({
+    required String raw,
+    required Color textColor,
+    required bool selected,
+    required bool showCorrect,
+    required bool showWrong,
+  }) {
+    final pureTiles = extractOnlyTileCodes(raw);
+    final Widget content = pureTiles != null
+        ? Wrap(
+            spacing: 3,
+            runSpacing: 3,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final code in pureTiles)
+                MahjongTile(
+                  tileId: code,
+                  size: pureTiles.length == 1 ? 38 : 30,
+                ),
+            ],
+          )
+        : Text.rich(
+            TextSpan(
+              children: parseTileMarkers(
+                raw,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+                tileSize: 28,
+              ),
+            ),
+          );
+
+    if (!selected && !showCorrect && !showWrong) {
+      return content;
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          showWrong ? Icons.close_rounded : Icons.check_rounded,
+          size: 15,
+          color: showWrong ? LudiColors.coral : LudiColors.jade,
+        ),
+        const SizedBox(width: 5),
+        Flexible(child: content),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pairs = question.pairs ?? const <QuestionPair>[];
     final rights = _rightItems;
     final feedback = config.feedbackActive;
+    final pairedCount = pairs
+        .where((p) => config.matches.containsKey(p.left))
+        .length;
+    final allPaired = pairs.isNotEmpty && pairedCount == pairs.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -754,30 +884,46 @@ class MatchingInput extends StatelessWidget implements QuestionInput {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
-            color: LudiColors.goldTint,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: LudiColors.goldBorder),
+            color: allPaired ? LudiColors.jadeTint : LudiColors.goldTint,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: allPaired ? LudiColors.jadeBorder : LudiColors.goldBorder,
+            ),
           ),
           child: Row(
             children: [
-              const Icon(
-                Icons.swap_horiz_rounded,
-                color: LudiColors.gold,
+              Icon(
+                allPaired
+                    ? Icons.check_circle_rounded
+                    : Icons.compare_arrows_rounded,
+                color: allPaired ? LudiColors.jade : LudiColors.gold,
                 size: 20,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   _bi(
-                    'Tap the matching item on the right of each row.',
+                    'Match each item with its pair below.',
                     '點擊每行對應的配對項目。',
                   ),
                   style: ludiFont(
                     fontSize: 13,
-                    color: LudiColors.goldText,
+                    color: allPaired ? LudiColors.jadeDeep : LudiColors.goldText,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              LudiBadge(
+                label: '$pairedCount / ${pairs.length}',
+                backgroundColor: LudiColors.ivoryElevated,
+                foregroundColor: allPaired
+                    ? LudiColors.jadeDeep
+                    : LudiColors.goldText,
+                borderColor: allPaired
+                    ? LudiColors.jadeBorder
+                    : LudiColors.goldBorder,
+                fontSize: 11.5,
               ),
             ],
           ),
@@ -785,124 +931,210 @@ class MatchingInput extends StatelessWidget implements QuestionInput {
         const SizedBox(height: 14),
         ...pairs.map((pair) {
           final chosen = config.matches[pair.left];
+          final isPaired = chosen != null;
           final isRight =
               chosen != null &&
               chosen.toLowerCase() == pair.right.toLowerCase();
+
+          final Color borderColor;
+          final Color lipColor;
+          if (feedback) {
+            borderColor = isRight ? LudiColors.jade : LudiColors.coral;
+            lipColor = isRight ? LudiColors.jadeLip : LudiColors.coralLip;
+          } else if (isPaired) {
+            borderColor = LudiColors.jade;
+            lipColor = LudiColors.jadeBorder;
+          } else {
+            borderColor = LudiColors.warmBorder;
+            lipColor = LudiColors.warmBorderStrong;
+          }
+
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: LudiColors.ivoryElevated,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: feedback
-                    ? (isRight ? LudiColors.jade : LudiColors.coral)
-                    : (chosen != null
-                          ? LudiColors.jadeBorder
-                          : LudiColors.warmBorder),
-                width: feedback || chosen != null ? 1.8 : 1.25,
-              ),
-              boxShadow: LudiShadows.soft,
+              color: lipColor,
+              borderRadius: BorderRadius.circular(17),
+              boxShadow: isPaired && !feedback
+                  ? [
+                      BoxShadow(
+                        color: LudiColors.jade.withAlpha(24),
+                        blurRadius: 12,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]
+                  : LudiShadows.soft,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: parseTileMarkers(
-                            pair.left,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            color: LudiColors.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (feedback)
-                      Icon(
-                        isRight
-                            ? Icons.check_circle_rounded
-                            : Icons.cancel_rounded,
-                        size: 20,
-                        color: isRight ? LudiColors.jade : LudiColors.coral,
-                      ),
-                  ],
+            padding: const EdgeInsets.only(bottom: 2.5),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: feedback
+                    ? (isRight
+                          ? LudiColors.jadeTint.withAlpha(110)
+                          : LudiColors.coralTint.withAlpha(110))
+                    : LudiColors.ivoryElevated,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: borderColor,
+                  width: feedback || isPaired ? 1.8 : 1.25,
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: rights.map((right) {
-                    final selected = chosen == right;
-                    final showCorrect =
-                        feedback &&
-                        right.toLowerCase() == pair.right.toLowerCase();
-                    final showWrong = feedback && selected && !showCorrect;
-
-                    return GestureDetector(
-                      onTap: feedback
-                          ? null
-                          : () => config.onMatch(pair.left, right),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: showCorrect
-                              ? LudiColors.jadeTint
-                              : showWrong
-                              ? LudiColors.coralTint
-                              : selected
-                              ? LudiColors.jadeTint
-                              : LudiColors.ivoryCanvas,
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(
-                            color: showCorrect
-                                ? LudiColors.jade
-                                : showWrong
-                                ? LudiColors.coral
-                                : selected
-                                ? LudiColors.jade
-                                : LudiColors.warmBorder,
-                            width: showCorrect || showWrong || selected
-                                ? 1.8
-                                : 1.2,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Flexible(child: _buildLeftVisual(pair.left)),
+                      const Spacer(),
+                      if (feedback)
+                        Icon(
+                          isRight
+                              ? Icons.check_circle_rounded
+                              : Icons.cancel_rounded,
+                          size: 22,
+                          color: isRight ? LudiColors.jade : LudiColors.coral,
+                        )
+                      else if (isPaired)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
                           ),
+                          decoration: BoxDecoration(
+                            color: LudiColors.jadeTint,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: LudiColors.jadeBorder),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.check_circle_rounded,
+                                size: 15,
+                                color: LudiColors.jade,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _bi('Paired', '已配對'),
+                                style: ludiFont(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: LudiColors.jadeDeep,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        const Icon(
+                          Icons.radio_button_unchecked_rounded,
+                          size: 18,
+                          color: LudiColors.warmBorderStrong,
                         ),
-                        child: Text.rich(
-                          TextSpan(
-                            children: parseTileMarkers(
-                              right,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: showCorrect
-                                  ? LudiColors.jadeDeep
-                                  : showWrong
-                                  ? LudiColors.coralText
-                                  : selected
-                                  ? LudiColors.jadeDeep
-                                  : LudiColors.ink,
+                    ],
+                  ),
+                  const SizedBox(height: 11),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: rights.map((right) {
+                      final selected = chosen == right;
+                      final showCorrect =
+                          feedback &&
+                          right.toLowerCase() == pair.right.toLowerCase();
+                      final showWrong = feedback && selected && !showCorrect;
+
+                      final Color pillBg = showCorrect
+                          ? LudiColors.jadeTint
+                          : showWrong
+                          ? LudiColors.coralTint
+                          : selected
+                          ? LudiColors.jadeTint
+                          : LudiColors.ivoryCanvas;
+                      final Color pillBorder = showCorrect
+                          ? LudiColors.jade
+                          : showWrong
+                          ? LudiColors.coral
+                          : selected
+                          ? LudiColors.jade
+                          : LudiColors.warmBorder;
+                      final Color pillLip = showCorrect
+                          ? LudiColors.jadeLip
+                          : showWrong
+                          ? LudiColors.coralLip
+                          : selected
+                          ? LudiColors.jadeBorder
+                          : LudiColors.warmBorderStrong;
+                      final Color pillText = showCorrect
+                          ? LudiColors.jadeDeep
+                          : showWrong
+                          ? LudiColors.coralText
+                          : selected
+                          ? LudiColors.jadeDeep
+                          : LudiColors.ink;
+
+                      return GestureDetector(
+                        onTap: feedback
+                            ? null
+                            : () => config.onMatch(pair.left, right),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          decoration: BoxDecoration(
+                            color: pillLip,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: selected && !feedback
+                                ? [
+                                    BoxShadow(
+                                      color: LudiColors.jade.withAlpha(42),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 13,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: pillBg,
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                color: pillBorder,
+                                width: showCorrect || showWrong || selected
+                                    ? 1.8
+                                    : 1.2,
+                              ),
+                            ),
+                            child: _buildRightChoiceContent(
+                              raw: right,
+                              textColor: pillText,
+                              selected: selected,
+                              showCorrect: showCorrect,
+                              showWrong: showWrong,
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ],
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
             ),
           );
         }),
-        const SizedBox(height: 6),
-        SubmitButton(
-          label: _bi('Submit Answer', '提交答案'),
-          onPressed: canSubmit ? config.onSubmit : null,
-        ),
+        if (!feedback) ...[
+          const SizedBox(height: 6),
+          SubmitButton(
+            label: _bi('Submit Answer', '提交答案'),
+            onPressed: canSubmit ? config.onSubmit : null,
+          ),
+        ],
       ],
     );
   }

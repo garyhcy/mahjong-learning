@@ -7,13 +7,13 @@ import '../services/app_i18n.dart';
 import '../theme/ludi_theme.dart';
 import 'mascot_widget.dart';
 
-/// The learning path, drawn as tactile 3D mahjong tiles laid along a winding
-/// Warm Jade & Ivory table trail.
+/// The learning path, drawn as sculpted 3D jewel-like Mahjong tiles laid along
+/// a winding Warm Jade & Ivory roadmap divided into curriculum chapters.
 ///
-/// Each stage is a carved mahjong tile: ivory when available, stage-coloured
-/// when it is the active stage, imperial gold when cleared, and face-down stone
-/// when still locked. The route between tiles is a soft ivory ribbon, solid
-/// jade once travelled and dashed stone while it waits.
+/// Each stage node is a carved 3D tile: luminous ivory when available, jewel-
+/// tinted with a radial completion progress arc and breathing emerald halo when
+/// active, gleaming imperial gold with a crown when cleared, and matte carved
+/// stone when locked.
 class StageMap extends StatefulWidget {
   final List<LearningStage> stages;
   final int currentIndex;
@@ -34,16 +34,29 @@ class StageMap extends StatefulWidget {
   State<StageMap> createState() => _StageMapState();
 }
 
-class _StageMapState extends State<StageMap>
-    with SingleTickerProviderStateMixin {
-  static const double _pitch = 154;
+class _StageMapState extends State<StageMap> with TickerProviderStateMixin {
+  static const double _pitch = 160;
+  static const double _bannerHeight = 68;
+  static const double _bannerGapAfter = 14;
+  static const double _bannerGapBefore = 18;
+  static const double _firstBannerTopPad = 6;
   static const double _tileW = StageMapGeometry.tileW;
   static const double _tileH = StageMapGeometry.tileH;
   static const double _topPad = 12;
 
   late final AnimationController _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 850),
+    duration: const Duration(milliseconds: 780),
+  );
+
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  );
+
+  late final Animation<double> _pulseCurve = CurvedAnimation(
+    parent: _pulse,
+    curve: Curves.easeInOutSine,
   );
 
   @override
@@ -55,67 +68,146 @@ class _StageMapState extends State<StageMap>
         _intro.value = 1;
       } else {
         _intro.forward();
+        _pulse.repeat(reverse: true);
       }
     });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disabled = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (disabled) {
+      if (_pulse.isAnimating) _pulse.stop();
+      _pulse.value = 0;
+    } else if (_intro.status == AnimationStatus.completed &&
+        !_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
   void dispose() {
     _intro.dispose();
+    _pulse.dispose();
     super.dispose();
   }
 
   double _offsetFor(int i, double width) {
-    const pattern = [0.0, 0.45, 0.7, 0.45, 0.0, -0.45, -0.7, -0.45];
-    final scale = math.min(width * 0.16, 96.0);
+    const pattern = [0.0, 0.48, 0.74, 0.48, 0.0, -0.48, -0.74, -0.48];
+    final scale = math.min(width * 0.165, 94.0);
     return pattern[i % pattern.length] * scale;
+  }
+
+  static int _chapterIndexForStageNum(int stageNum) {
+    if (stageNum <= 4) return 0;
+    if (stageNum <= 7) return 1;
+    if (stageNum <= 10) return 2;
+    return 3;
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.stages.isEmpty) return const SizedBox.shrink();
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = math.min(constraints.maxWidth, 620.0);
-        final height = widget.stages.length * _pitch + 56;
-        final centers = <Offset>[
-          for (var i = 0; i < widget.stages.length; i++)
-            Offset(
-              width / 2 + _offsetFor(i, width),
-              i * _pitch + _topPad + _tileH / 2,
-            ),
-        ];
+    return RepaintBoundary(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = math.min(constraints.maxWidth, 600.0);
+          final bannerPlacements = <_ChapterBannerPlacement>[];
+          final nodeTops = <double>[];
+          final centers = <Offset>[];
+          final chapterIds = <int>[];
 
-        return Center(
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _TrailPainter(
-                      stages: widget.stages,
-                      centers: centers,
+          var y = 0.0;
+          int? activeChapter;
+          for (var i = 0; i < widget.stages.length; i++) {
+            final stageNum = i + 1 + widget.numberOffset;
+            final chapter = _chapterIndexForStageNum(stageNum);
+            chapterIds.add(chapter);
+
+            if (activeChapter != chapter) {
+              y += (i == 0) ? _firstBannerTopPad : _bannerGapBefore;
+              bannerPlacements.add(
+                _ChapterBannerPlacement(
+                  chapterIndex: chapter,
+                  top: y,
+                  startStageIdx: i,
+                ),
+              );
+              y += _bannerHeight + _bannerGapAfter;
+              activeChapter = chapter;
+            }
+
+            nodeTops.add(y);
+            centers.add(
+              Offset(
+                width / 2 + _offsetFor(i, width),
+                y + _topPad + _tileH / 2,
+              ),
+            );
+            y += _pitch;
+          }
+
+          final totalHeight = y + 28;
+
+          // Compute per-chapter completion stats from visible stages.
+          final chapterDone = <int, int>{};
+          final chapterTotal = <int, int>{};
+          for (var i = 0; i < widget.stages.length; i++) {
+            final c = chapterIds[i];
+            chapterTotal[c] = (chapterTotal[c] ?? 0) + 1;
+            if (widget.stages[i].progress >= 1.0) {
+              chapterDone[c] = (chapterDone[c] ?? 0) + 1;
+            }
+          }
+
+          return Center(
+            child: SizedBox(
+              width: width,
+              height: totalHeight,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _TrailPainter(
+                          stages: widget.stages,
+                          centers: centers,
+                          chapterIds: chapterIds,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                for (var i = 0; i < widget.stages.length; i++)
-                  _node(i, width, centers[i]),
-              ],
+                  for (final placement in bannerPlacements)
+                    Positioned(
+                      left: 14,
+                      right: 14,
+                      top: placement.top,
+                      height: _bannerHeight,
+                      child: _ChapterHeaderBanner(
+                        chapterIndex: placement.chapterIndex,
+                        completedCount:
+                            chapterDone[placement.chapterIndex] ?? 0,
+                        totalCount: chapterTotal[placement.chapterIndex] ?? 1,
+                      ),
+                    ),
+                  for (var i = 0; i < widget.stages.length; i++)
+                    _node(i, width, nodeTops[i], centers[i]),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
-  Widget _node(int i, double width, Offset center) {
+  Widget _node(int i, double width, double nodeTop, Offset center) {
     final stage = widget.stages[i];
     final n = widget.stages.length;
-    final start = (i / (n + 3)).clamp(0.0, 0.85);
+    final start = (i / (n + 3)).clamp(0.0, 0.8);
     final end = (start + 0.4).clamp(0.0, 1.0);
     final curve = CurvedAnimation(
       parent: _intro,
@@ -126,22 +218,36 @@ class _StageMapState extends State<StageMap>
     final locked = !stage.isUnlocked;
     final current = i == widget.currentIndex;
 
-    final labelWidth = math.min(216.0, width - 16);
+    final labelWidth = math.min(220.0, width - 16);
     final labelLeft = (center.dx - labelWidth / 2).clamp(
       8.0,
       width - labelWidth - 8,
     );
 
+    // Position the companion panda on the roomier side of the S-curve so it
+    // never clips on 390px phones or desktop screens.
+    final bool placeCompanionLeft = center.dx > width * 0.54;
+    const double companionBoxW = 128.0;
+    final double companionLeft = placeCompanionLeft
+        ? (center.dx - _tileW / 2 - companionBoxW - 8).clamp(
+            8.0,
+            math.max(8.0, width - companionBoxW - 8),
+          )
+        : (center.dx + _tileW / 2 + 8).clamp(
+            8.0,
+            math.max(8.0, width - companionBoxW - 8),
+          );
+
     return Positioned(
       left: 0,
       right: 0,
-      top: i * _pitch,
+      top: nodeTop,
       child: AnimatedBuilder(
         animation: curve,
         builder: (context, child) => Opacity(
           opacity: curve.value,
           child: Transform.translate(
-            offset: Offset(0, 14 * (1 - curve.value)),
+            offset: Offset(0, 12 * (1 - curve.value)),
             child: child,
           ),
         ),
@@ -150,6 +256,37 @@ class _StageMapState extends State<StageMap>
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              if (current)
+                Positioned(
+                  left: center.dx - _tileW / 2 - 14,
+                  top: _topPad - 12,
+                  width: _tileW + 28,
+                  height: _tileH + 24,
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: AnimatedBuilder(
+                        animation: _pulseCurve,
+                        builder: (context, _) {
+                          final glow = _pulseCurve.value;
+                          return Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: stage.color.withAlpha(
+                                    (42 + glow * 44).round(),
+                                  ),
+                                  blurRadius: 18 + glow * 10,
+                                  spreadRadius: 1 + glow * 3,
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 left: center.dx - _tileW / 2,
                 top: _topPad,
@@ -166,18 +303,19 @@ class _StageMapState extends State<StageMap>
               ),
               if (current)
                 Positioned(
-                  left: center.dx + 40,
-                  top: _topPad - 10,
-                  child: const IgnorePointer(
-                    child: MascotWidget(
-                      expression: MascotExpression.wink,
-                      size: 46,
+                  left: companionLeft,
+                  top: _topPad + 6,
+                  width: companionBoxW,
+                  child: IgnorePointer(
+                    child: _PandaCompanionCallout(
+                      alignLeft: placeCompanionLeft,
+                      hasStarted: stage.completedLessons > 0,
                     ),
                   ),
                 ),
               Positioned(
                 left: labelLeft,
-                top: _topPad + _tileH + 9,
+                top: _topPad + _tileH + 8,
                 width: labelWidth,
                 child: _StageLabel(
                   stage: stage,
@@ -194,6 +332,283 @@ class _StageMapState extends State<StageMap>
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ChapterBannerPlacement {
+  const _ChapterBannerPlacement({
+    required this.chapterIndex,
+    required this.top,
+    required this.startStageIdx,
+  });
+
+  final int chapterIndex;
+  final double top;
+  final int startStageIdx;
+}
+
+class _ChapterMeta {
+  const _ChapterMeta({
+    required this.badgeEn,
+    required this.badgeZh,
+    required this.titleEn,
+    required this.titleZh,
+    required this.subtitleEn,
+    required this.subtitleZh,
+    required this.color,
+    required this.deepColor,
+    required this.icon,
+  });
+
+  final String badgeEn;
+  final String badgeZh;
+  final String titleEn;
+  final String titleZh;
+  final String subtitleEn;
+  final String subtitleZh;
+  final Color color;
+  final Color deepColor;
+  final IconData icon;
+}
+
+const List<_ChapterMeta> _kChapters = [
+  _ChapterMeta(
+    badgeEn: 'CHAPTER 1',
+    badgeZh: '第一章',
+    titleEn: 'Foundation',
+    titleZh: '入門基礎',
+    subtitleEn: 'Tiles, melds & winning hands',
+    subtitleZh: '牌面、組合與食糊條件',
+    color: LudiColors.jade,
+    deepColor: LudiColors.jadeDeep,
+    icon: Icons.auto_stories_rounded,
+  ),
+  _ChapterMeta(
+    badgeEn: 'CHAPTER 2',
+    badgeZh: '第二章',
+    titleEn: 'Scoring & Specials',
+    titleZh: '番數進階',
+    subtitleEn: 'Special hands, flowers & faan',
+    subtitleZh: '特殊牌型、花牌與計番',
+    color: LudiColors.gold,
+    deepColor: LudiColors.goldLip,
+    icon: Icons.workspace_premium_rounded,
+  ),
+  _ChapterMeta(
+    badgeEn: 'CHAPTER 3',
+    badgeZh: '第三章',
+    titleEn: 'Strategy & Tactics',
+    titleZh: '實戰戰術',
+    subtitleEn: 'Discard reading & defense',
+    subtitleZh: '讀牌防守與風險判斷',
+    color: LudiColors.sky,
+    deepColor: Color(0xFF1B5A87),
+    icon: Icons.explore_rounded,
+  ),
+  _ChapterMeta(
+    badgeEn: 'CHAPTER 4',
+    badgeZh: '第四章',
+    titleEn: 'Mastery & Table Sense',
+    titleZh: '雀神精通',
+    subtitleEn: 'Limit hands & table simulation',
+    subtitleZh: '滿貫牌型與實戰牌感',
+    color: LudiColors.plum,
+    deepColor: Color(0xFF4F2F78),
+    icon: Icons.emoji_events_rounded,
+  ),
+];
+
+class _ChapterHeaderBanner extends StatelessWidget {
+  const _ChapterHeaderBanner({
+    required this.chapterIndex,
+    required this.completedCount,
+    required this.totalCount,
+  });
+
+  final int chapterIndex;
+  final int completedCount;
+  final int totalCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = _kChapters[chapterIndex.clamp(0, _kChapters.length - 1)];
+    final isZh = AppI18n.current == DisplayLang.zh;
+
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          color: meta.deepColor,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: meta.color.withAlpha(46),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.only(bottom: 3.5),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(meta.color, Colors.white, 0.08)!,
+                meta.deepColor,
+              ],
+            ),
+            border: Border.all(
+              color: Colors.white.withAlpha(42),
+              width: 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(32),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withAlpha(55),
+                    width: 1,
+                  ),
+                ),
+                child: Icon(meta.icon, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          isZh ? meta.badgeZh : meta.badgeEn,
+                          style: ludiFont(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white.withAlpha(215),
+                            letterSpacing: 0.9,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            isZh ? meta.titleZh : meta.titleEn,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ludiFont(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              height: 1.15,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isZh ? meta.subtitleZh : meta.subtitleEn,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ludiFont(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withAlpha(215),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withAlpha(40),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withAlpha(42),
+                    width: 1,
+                  ),
+                ),
+                child: Text(
+                  '$completedCount/$totalCount',
+                  style: ludiFont(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PandaCompanionCallout extends StatelessWidget {
+  const _PandaCompanionCallout({
+    required this.alignLeft,
+    required this.hasStarted,
+  });
+
+  final bool alignLeft;
+  final bool hasStarted;
+
+  @override
+  Widget build(BuildContext context) {
+    final isZh = AppI18n.current == DisplayLang.zh;
+    final bubbleText = hasStarted
+        ? (isZh ? '繼續加油！' : 'Keep going!')
+        : (isZh ? '由此開始！' : "Let's begin!");
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: alignLeft
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: LudiColors.ivoryElevated,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: LudiColors.jadeBorder, width: 1.25),
+            boxShadow: LudiShadows.soft,
+          ),
+          child: Text(
+            bubbleText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ludiFont(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: LudiColors.jadeDeep,
+            ),
+          ),
+        ),
+        const SizedBox(height: 5),
+        const MascotWidget(
+          expression: MascotExpression.wink,
+          size: 52,
+          framed: true,
+          backdropColor: LudiColors.jadeTint,
+          ringColor: LudiColors.jadeBorder,
+        ),
+      ],
     );
   }
 }
@@ -225,194 +640,298 @@ class _StageTileState extends State<_StageTile> {
   @override
   Widget build(BuildContext context) {
     final stage = widget.stage;
-    const double lipDepth = 5.0;
+    const double lipDepth = 6.0;
 
-    final Color face = widget.completed
+    final Color faceTop = widget.completed
+        ? const Color(0xFFFFFBF0)
+        : widget.current
+        ? Color.lerp(stage.color, Colors.white, 0.14)!
+        : widget.locked
+        ? const Color(0xFFECE6D8)
+        : LudiColors.tileIvoryTop;
+
+    final Color faceBottom = widget.completed
         ? LudiColors.goldTint
         : widget.current
-        ? stage.color
+        ? Color.lerp(stage.color, LudiColors.jadeDeep, 0.18)!
         : widget.locked
-        ? const Color(0xFFECE7DB)
-        : LudiColors.ivoryElevated;
+        ? const Color(0xFFE1D9C8)
+        : LudiColors.tileIvoryBottom;
 
     final Color border = widget.completed
         ? LudiColors.gold
         : widget.locked
-        ? const Color(0xFFD5CEBE)
+        ? const Color(0xFFD2C9B6)
         : widget.current
-        ? Color.lerp(stage.color, Colors.black, 0.14)!
-        : stage.color.withAlpha(185);
+        ? Colors.white.withAlpha(110)
+        : stage.color.withAlpha(170);
 
     final Color lipColor = widget.completed
         ? LudiColors.goldLip
         : widget.locked
-        ? const Color(0xFFCBC3B1)
+        ? const Color(0xFFC5BCAE)
         : widget.current
-        ? Color.lerp(stage.color, Colors.black, 0.30)!
-        : Color.lerp(stage.color, const Color(0xFF8C8472), 0.45)!;
+        ? Color.lerp(stage.color, Colors.black, 0.34)!
+        : LudiColors.jadeBack;
 
     final Color fg = widget.current
         ? Colors.white
         : widget.locked
-        ? const Color(0xFFA39B8B)
+        ? const Color(0xFF9C9381)
         : stage.color;
 
     final bool depressed = _pressed;
 
-    return Semantics(
-      button: true,
-      enabled: !widget.locked,
-      label: '${widget.number}. ${stage.localizedTitle}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onTap,
-        child: SizedBox(
-          width: StageMapGeometry.tileW,
-          height: StageMapGeometry.tileH,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              AnimatedPadding(
-                duration: const Duration(milliseconds: 80),
-                curve: Curves.easeOut,
-                padding: EdgeInsets.only(top: depressed ? lipDepth : 0),
-                child: Container(
-                  width: StageMapGeometry.tileW,
-                  height: StageMapGeometry.tileH - (depressed ? lipDepth : 0),
-                  decoration: BoxDecoration(
-                    color: lipColor,
-                    borderRadius: BorderRadius.circular(13),
-                    boxShadow: [
-                      BoxShadow(
-                        color: widget.locked
-                            ? Colors.black.withAlpha(12)
-                            : (widget.completed
-                                  ? LudiColors.gold
-                                  : stage.color)
-                              .withAlpha(widget.current ? 85 : 42),
-                        blurRadius: widget.current ? 18 : 10,
-                        offset: const Offset(0, 6),
+    return RepaintBoundary(
+      child: Semantics(
+        button: true,
+        enabled: !widget.locked,
+        label: '${widget.number}. ${stage.localizedTitle}',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTap: widget.onTap,
+          child: SizedBox(
+            width: StageMapGeometry.tileW,
+            height: StageMapGeometry.tileH,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Radial perimeter completion arc around the active stage tile
+                if (widget.current)
+                  Positioned(
+                    left: -6,
+                    top: -6 + (depressed ? lipDepth : 0),
+                    right: -6,
+                    bottom: -6 - (depressed ? lipDepth : 0),
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _TileRadialProgressPainter(
+                          progress: stage.progress.clamp(0.0, 1.0),
+                          trackColor: stage.color.withAlpha(42),
+                          progressColor: LudiColors.goldBright,
+                        ),
                       ),
-                    ],
+                    ),
                   ),
-                  padding: EdgeInsets.only(bottom: depressed ? 0 : lipDepth),
+                AnimatedPadding(
+                  duration: const Duration(milliseconds: 75),
+                  curve: Curves.easeOut,
+                  padding: EdgeInsets.only(top: depressed ? lipDepth : 0),
                   child: Container(
+                    width: StageMapGeometry.tileW,
+                    height: StageMapGeometry.tileH - (depressed ? lipDepth : 0),
                     decoration: BoxDecoration(
-                      color: face,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: border, width: 2.2),
+                      color: lipColor,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: widget.locked
+                              ? const Color(0xFF23382B).withAlpha(18)
+                              : (widget.completed
+                                    ? LudiColors.gold
+                                    : stage.color)
+                                .withAlpha(widget.current ? 105 : 48),
+                          blurRadius: widget.current ? 18 : 10,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Stack(
-                        children: [
-                          if (widget.locked)
-                            Positioned.fill(
-                              child: CustomPaint(
-                                painter: _FaceDownPainter(
-                                  color: const Color(0xFFDAD2C2),
-                                ),
-                              ),
-                            ),
-                          if (widget.current)
-                            Positioned(
-                              top: 0,
-                              left: 0,
-                              right: 0,
-                              height: 22,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.white.withAlpha(42),
-                                      Colors.white.withAlpha(0),
-                                    ],
+                    padding: EdgeInsets.only(bottom: depressed ? 0 : lipDepth),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [faceTop, faceBottom],
+                        ),
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(
+                          color: border,
+                          width: widget.current ? 2.0 : 2.2,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: Stack(
+                          children: [
+                            if (widget.locked)
+                              Positioned.fill(
+                                child: CustomPaint(
+                                  painter: _FaceDownPainter(
+                                    color: const Color(0xFFD5CCB9),
                                   ),
                                 ),
                               ),
-                            ),
-                          Center(
-                            child: widget.completed
-                                ? Image.asset(
-                                    'assets/images/crown.png',
-                                    width: 34,
-                                    height: 34,
-                                    fit: BoxFit.contain,
-                                    filterQuality: FilterQuality.medium,
-                                  )
-                                : Icon(
-                                    widget.locked
-                                        ? Icons.lock_rounded
-                                        : stage.icon,
-                                    size: widget.locked ? 24 : 30,
-                                    color: fg,
+                            if (!widget.locked)
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                height: 28,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.white.withAlpha(
+                                          widget.current ? 65 : 95,
+                                        ),
+                                        Colors.white.withAlpha(0),
+                                      ],
+                                    ),
                                   ),
-                          ),
-                          if (widget.current)
-                            Positioned(
-                              left: 11,
-                              right: 11,
-                              bottom: 8,
-                              child: _TileProgress(progress: stage.progress),
-                            ),
-                          if (widget.completed)
-                            Positioned(
-                              right: 5,
-                              bottom: 5,
-                              child: Icon(
-                                Icons.check_circle_rounded,
-                                size: 15,
-                                color: LudiColors.gold.withAlpha(235),
+                                ),
                               ),
+                            Center(
+                              child: widget.completed
+                                  ? Image.asset(
+                                      'assets/images/crown.png',
+                                      width: 38,
+                                      height: 38,
+                                      fit: BoxFit.contain,
+                                      filterQuality: FilterQuality.medium,
+                                    )
+                                  : Icon(
+                                      widget.locked
+                                          ? Icons.lock_rounded
+                                          : stage.icon,
+                                      size: widget.locked ? 26 : 33,
+                                      color: fg,
+                                    ),
                             ),
-                        ],
+                            if (widget.current)
+                              Positioned(
+                                left: 11,
+                                right: 11,
+                                bottom: 8,
+                                child: _TileProgress(progress: stage.progress),
+                              ),
+                            if (widget.completed)
+                              Positioned(
+                                right: 5,
+                                bottom: 5,
+                                child: Container(
+                                  width: 18,
+                                  height: 18,
+                                  decoration: const BoxDecoration(
+                                    color: LudiColors.gold,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.check_rounded,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: -7,
-                top: -7 + (depressed ? lipDepth : 0),
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: widget.completed
-                        ? LudiColors.gold
-                        : widget.locked
-                        ? const Color(0xFFB3AB9A)
-                        : stage.color,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: LudiColors.ivoryCanvas,
-                      width: 2.2,
+                // Number medallion badge
+                Positioned(
+                  left: -8,
+                  top: -8 + (depressed ? lipDepth : 0),
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: widget.completed
+                            ? const [LudiColors.goldGlow, LudiColors.gold]
+                            : widget.locked
+                            ? const [Color(0xFFBDB4A3), Color(0xFFA39B8B)]
+                            : [
+                                Color.lerp(stage.color, Colors.white, 0.15)!,
+                                stage.color,
+                              ],
+                      ),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: LudiColors.ivoryTop,
+                        width: 2.3,
+                      ),
+                      boxShadow: LudiShadows.soft,
                     ),
-                    boxShadow: LudiShadows.soft,
-                  ),
-                  child: Text(
-                    '${widget.number}',
-                    style: ludiFont(
-                      fontSize: 10.5,
-                      height: 1,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
+                    child: Text(
+                      '${widget.number}',
+                      style: ludiFont(
+                        fontSize: 10.5,
+                        height: 1,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _TileRadialProgressPainter extends CustomPainter {
+  const _TileRadialProgressPainter({
+    required this.progress,
+    required this.trackColor,
+    required this.progressColor,
+  });
+
+  final double progress;
+  final Color trackColor;
+  final Color progressColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(2),
+      const Radius.circular(20),
+    );
+    final trackPath = Path()..addRRect(rrect);
+
+    canvas.drawPath(
+      trackPath,
+      Paint()
+        ..color = trackColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2,
+    );
+
+    final effectiveProgress = progress > 0 ? progress : 0.12;
+    for (final metric in trackPath.computeMetrics()) {
+      final segment = metric.extractPath(
+        0,
+        metric.length * effectiveProgress.clamp(0.0, 1.0),
+      );
+      canvas.drawPath(
+        segment,
+        Paint()
+          ..color = progressColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.6
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TileRadialProgressPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.progressColor != progressColor;
 }
 
 class _TileProgress extends StatelessWidget {
@@ -427,7 +946,7 @@ class _TileProgress extends StatelessWidget {
       child: LinearProgressIndicator(
         value: progress.clamp(0.0, 1.0),
         minHeight: 4.5,
-        backgroundColor: Colors.white.withAlpha(75),
+        backgroundColor: Colors.white.withAlpha(70),
         valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
       ),
     );
@@ -454,7 +973,7 @@ class _StageLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isZh = AppI18n.current == DisplayLang.zh;
-    final titleColor = locked ? const Color(0xFFA39B8B) : LudiColors.ink;
+    final titleColor = locked ? const Color(0xFF9C9381) : LudiColors.ink;
     final String status;
     if (completed) {
       status = isZh ? '已通關' : 'Cleared';
@@ -478,8 +997,8 @@ class _StageLabel extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: ludiFont(
             fontSize: 14,
-            height: 1.18,
-            fontWeight: FontWeight.w800,
+            height: 1.15,
+            fontWeight: FontWeight.w900,
             color: titleColor,
           ),
         ),
@@ -498,8 +1017,8 @@ class _StageLabel extends StatelessWidget {
             ],
             if (current) ...[
               Container(
-                width: 6,
-                height: 6,
+                width: 6.5,
+                height: 6.5,
                 margin: const EdgeInsets.only(right: 4),
                 decoration: BoxDecoration(
                   color: stage.color,
@@ -513,10 +1032,10 @@ class _StageLabel extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: ludiFont(
-                  fontSize: 11,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                   color: locked
-                      ? const Color(0xFFB0A897)
+                      ? const Color(0xFFA9A08E)
                       : completed
                       ? LudiColors.goldText
                       : current
@@ -532,19 +1051,28 @@ class _StageLabel extends StatelessWidget {
   }
 }
 
-/// Trail ribbon behind the tiles: a wide warm-stone ribbon, then a solid jade
-/// or dashed stone centre guide.
+/// Winding S-curve cubic Bezier trail connecting nodes within each chapter:
+/// layered jade road for completed segments and warm parchment dashes for
+/// upcoming/locked segments.
 class _TrailPainter extends CustomPainter {
   final List<LearningStage> stages;
   final List<Offset> centers;
+  final List<int> chapterIds;
 
-  _TrailPainter({required this.stages, required this.centers});
+  _TrailPainter({
+    required this.stages,
+    required this.centers,
+    required this.chapterIds,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (centers.length < 2) return;
 
     for (var i = 0; i < centers.length - 1; i++) {
+      // Break cleanly at chapter banners so the path never cuts through banners.
+      if (chapterIds[i] != chapterIds[i + 1]) continue;
+
       final a = centers[i];
       final b = centers[i + 1];
       final midY = (a.dy + b.dy) / 2;
@@ -559,30 +1087,56 @@ class _TrailPainter extends CustomPainter {
           b.dy - StageMapGeometry.tileH / 2 + 4,
         );
 
+      final cleared = stages[i].progress >= 1.0;
+
+      // Soft road outer bevel
       canvas.drawPath(
         path,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 20
+          ..strokeWidth = 22
           ..strokeCap = StrokeCap.round
-          ..color = const Color(0xFFEDE6D5),
+          ..color = cleared
+              ? LudiColors.jadeTint
+              : const Color(0xFFEDE6D5),
       );
 
-      final cleared = stages[i].progress >= 1.0;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2
-        ..strokeCap = StrokeCap.round
-        ..color = cleared ? LudiColors.jade : const Color(0xFFC8C0AE);
-
       if (cleared) {
-        canvas.drawPath(path, paint);
+        // Rich layered jade ribbon
+        canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 6.0
+            ..strokeCap = StrokeCap.round
+            ..color = LudiColors.jade,
+        );
+        // Subtle gleaming gold centerline stitch
+        final dashPaint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..strokeCap = StrokeCap.round
+          ..color = LudiColors.goldGlow.withAlpha(200);
+        for (final metric in path.computeMetrics()) {
+          var distance = 8.0;
+          while (distance < metric.length - 8) {
+            final next = math.min(distance + 7, metric.length - 6);
+            canvas.drawPath(metric.extractPath(distance, next), dashPaint);
+            distance += 18;
+          }
+        }
       } else {
+        // Warm parchment dashed trail for upcoming & locked segments
+        final dashPaint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.4
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFFC5BCAA);
         for (final metric in path.computeMetrics()) {
           var distance = 0.0;
           while (distance < metric.length) {
-            final next = math.min(distance + 9, metric.length);
-            canvas.drawPath(metric.extractPath(distance, next), paint);
+            final next = math.min(distance + 8.5, metric.length);
+            canvas.drawPath(metric.extractPath(distance, next), dashPaint);
             distance += 16;
           }
         }
@@ -592,7 +1146,9 @@ class _TrailPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TrailPainter oldDelegate) =>
-      oldDelegate.centers != centers || oldDelegate.stages != stages;
+      oldDelegate.centers != centers ||
+      oldDelegate.stages != stages ||
+      oldDelegate.chapterIds != chapterIds;
 }
 
 class _FaceDownPainter extends CustomPainter {
@@ -604,7 +1160,7 @@ class _FaceDownPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = 1.2
+      ..strokeWidth = 1.1
       ..style = PaintingStyle.stroke;
     for (var i = -2; i < 8; i++) {
       final x = i * 14.0;
@@ -623,6 +1179,6 @@ class _FaceDownPainter extends CustomPainter {
 
 /// Shared geometry so the canvas and the widgets agree on tile size.
 class StageMapGeometry {
-  static const double tileW = 70;
-  static const double tileH = 96;
+  static const double tileW = 78;
+  static const double tileH = 104;
 }

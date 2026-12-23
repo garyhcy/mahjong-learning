@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/game_state.dart';
 import '../providers/practice_state.dart';
 import '../services/app_i18n.dart';
 import '../theme/ludi_theme.dart';
-import 'practice/tile_recognition_screen.dart';
-import 'practice/tile_matching_screen.dart';
+import '../widgets/mahjong_tile.dart';
 import 'learn_screen.dart';
+import 'paywall_screen.dart';
+import 'practice/rules_quiz_screen.dart';
+import 'practice/sequence_sorting_screen.dart';
+import 'practice/speed_challenge_screen.dart';
+import 'practice/tile_matching_screen.dart';
+import 'practice/tile_recognition_screen.dart';
 import 'table_screen.dart';
 import 'wrong_answers_screen.dart';
-import 'practice/sequence_sorting_screen.dart';
-import 'practice/rules_quiz_screen.dart';
-import 'practice/speed_challenge_screen.dart';
-import 'paywall_screen.dart';
 
 class PracticeScreen extends StatelessWidget {
   const PracticeScreen({super.key});
@@ -38,7 +40,7 @@ class _PracticeContent extends StatelessWidget {
     return SliverToBoxAdapter(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
+          constraints: const BoxConstraints(maxWidth: 620),
           child: child,
         ),
       ),
@@ -61,236 +63,307 @@ class _PracticeContent extends StatelessWidget {
 
     if (!practiceState.isLoaded) {
       return const Scaffold(
-        backgroundColor: LudiColors.ivoryCanvas,
+        backgroundColor: LudiColors.ivoryTop,
         body: Center(child: CircularProgressIndicator(color: LudiColors.jade)),
       );
     }
 
     return Scaffold(
-      backgroundColor: LudiColors.ivoryCanvas,
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            // Header
-            _constrainedSliver(
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppI18n.t('practice.title'),
-                      style: LudiText.display(color: LudiColors.ink),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      AppI18n.t('practice.subtitle'),
-                      style: LudiText.subtitle(color: LudiColors.inkSecondary),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Daily attempts card
-            _constrainedSliver(
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                child: _DailyAttemptsCard(
-                  attemptsRemaining: practiceState.attemptsRemaining,
-                  isPremium: game.isPremium,
-                ),
-              ),
-            ),
-
-            // Live table practice (full hand against three AI opponents)
-            _constrainedSliver(
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                child: _TablePracticeCard(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const TableScreen()),
-                  ),
-                ),
-              ),
-            ),
-
-            // Weakness recommendation
-            if (practiceState.results.isNotEmpty)
-              _constrainedSliver(
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                  child: _WeaknessCard(practiceState: practiceState),
-                ),
-              ),
-
-            // Wrong-answer review practice (from GameState)
-            if (game.wrongAnswerCount > 0)
-              _constrainedSliver(
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                  child: _WrongAnswerPracticeCard(
-                    count: game.wrongAnswerCount,
-                    onTap: () {
-                      game.startWrongAnswerReview();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const LearnScreen()),
-                      );
-                    },
-                    onViewAll: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const WrongAnswersScreen(),
+      backgroundColor: LudiColors.ivoryTop,
+      body: Stack(
+        children: [
+          const LudiIvoryBackdrop(),
+          SafeArea(
+            bottom: false,
+            child: CustomScrollView(
+              slivers: [
+                // Header
+                _constrainedSliver(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppI18n.t('practice.title'),
+                          style: LudiText.display(color: LudiColors.ink),
                         ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-
-            // Practice modes header
-            _constrainedSliver(
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 4,
-                      height: 18,
-                      decoration: BoxDecoration(
-                        color: LudiColors.jade,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      AppI18n.t('practice.modes'),
-                      style: LudiText.title(color: LudiColors.ink),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Practice mode cards
-            _constrainedSliver(
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  children: [
-                    _PracticeModeCard(
-                      title: AppI18n.t('practice.tileRecognition'),
-                      subtitle: AppI18n.t('practice.tileRecognitionDesc'),
-                      icon: Icons.visibility_rounded,
-                      color: LudiColors.jade,
-                      accuracy: practiceState.getAccuracy('recognition'),
-                      canPlay: practiceState.canPractice,
-                      onTap: () => _startPractice(
-                        context,
-                        const TileRecognitionScreen(),
-                        practiceState,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _PracticeModeCard(
-                      title: AppI18n.t('practice.tileMatching'),
-                      subtitle: AppI18n.t('practice.tileMatchingDesc'),
-                      icon: Icons.category_rounded,
-                      color: LudiColors.sky,
-                      accuracy: practiceState.getAccuracy('matching'),
-                      canPlay: practiceState.canPractice,
-                      onTap: () => _startPractice(
-                        context,
-                        const TileMatchingScreen(),
-                        practiceState,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _PracticeModeCard(
-                      title: AppI18n.t('practice.sequenceSorting'),
-                      subtitle: AppI18n.t('practice.sequenceSortingDesc'),
-                      icon: Icons.sort_rounded,
-                      color: LudiColors.gold,
-                      accuracy: practiceState.getAccuracy('sorting'),
-                      canPlay: practiceState.canPractice,
-                      onTap: () => _startPractice(
-                        context,
-                        const SequenceSortingScreen(),
-                        practiceState,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _PracticeModeCard(
-                      title: AppI18n.t('practice.rulesQuiz'),
-                      subtitle: AppI18n.t('practice.rulesQuizDesc'),
-                      icon: Icons.quiz_rounded,
-                      color: LudiColors.plum,
-                      accuracy: practiceState.getAccuracy('rules'),
-                      canPlay: practiceState.canPractice,
-                      onTap: () => _startPractice(
-                        context,
-                        const RulesQuizScreen(),
-                        practiceState,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _PracticeModeCard(
-                      title: AppI18n.t('practice.speedChallenge'),
-                      subtitle: AppI18n.t('practice.speedChallengeDesc'),
-                      icon: Icons.bolt_rounded,
-                      color: LudiColors.ember,
-                      accuracy: null,
-                      speedBest: practiceState.speedBest,
-                      canPlay: practiceState.canPractice,
-                      onTap: () => _startPractice(
-                        context,
-                        const SpeedChallengeScreen(),
-                        practiceState,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Recent activity
-            if (practiceState.results.isNotEmpty) ...[
-              _constrainedSliver(
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: LudiColors.gold,
-                          borderRadius: BorderRadius.circular(2),
+                        const SizedBox(height: 4),
+                        Text(
+                          AppI18n.t('practice.subtitle'),
+                          style: LudiText.subtitle(
+                            color: LudiColors.inkSecondary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        AppI18n.t('practice.recentActivity'),
-                        style: LudiText.title(color: LudiColors.ink),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              _constrainedSliver(
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _RecentActivityList(
-                    results: practiceState.results.reversed.take(5).toList(),
-                  ),
-                ),
-              ),
-            ],
 
-            // Bottom padding
-            const SliverToBoxAdapter(child: SizedBox(height: 96)),
-          ],
-        ),
+                // Flagship Live 4-Player HK Mahjong Practice Table Hero Card
+                _constrainedSliver(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                    child: _TablePracticeCard(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const TableScreen()),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Daily attempts card
+                _constrainedSliver(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                    child: _DailyAttemptsCard(
+                      attemptsRemaining: practiceState.attemptsRemaining,
+                      isPremium: game.isPremium,
+                    ),
+                  ),
+                ),
+
+                // Weakness recommendation
+                if (practiceState.results.isNotEmpty)
+                  _constrainedSliver(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                      child: _WeaknessCard(practiceState: practiceState),
+                    ),
+                  ),
+
+                // Wrong-answer review practice (from GameState)
+                if (game.wrongAnswerCount > 0)
+                  _constrainedSliver(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                      child: _WrongAnswerPracticeCard(
+                        count: game.wrongAnswerCount,
+                        onTap: () {
+                          game.startWrongAnswerReview();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const LearnScreen(),
+                            ),
+                          );
+                        },
+                        onViewAll: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const WrongAnswersScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+
+                // Practice modes header
+                _constrainedSliver(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 22, 18, 12),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 4,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: LudiColors.jade,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          AppI18n.t('practice.modes'),
+                          style: LudiText.title(color: LudiColors.ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Practice mode cards (adaptive 2-column grid on wide screens,
+                // clean full-width cards on compact phones)
+                _constrainedSliver(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth >= 520;
+                        final drills = [
+                          _DrillSpec(
+                            title: AppI18n.t('practice.tileRecognition'),
+                            subtitle: AppI18n.t('practice.tileRecognitionDesc'),
+                            icon: Icons.visibility_rounded,
+                            color: LudiColors.jade,
+                            accuracy: practiceState.getAccuracy('recognition'),
+                            onTap: () => _startPractice(
+                              context,
+                              const TileRecognitionScreen(),
+                              practiceState,
+                            ),
+                          ),
+                          _DrillSpec(
+                            title: AppI18n.t('practice.tileMatching'),
+                            subtitle: AppI18n.t('practice.tileMatchingDesc'),
+                            icon: Icons.category_rounded,
+                            color: LudiColors.sky,
+                            accuracy: practiceState.getAccuracy('matching'),
+                            onTap: () => _startPractice(
+                              context,
+                              const TileMatchingScreen(),
+                              practiceState,
+                            ),
+                          ),
+                          _DrillSpec(
+                            title: AppI18n.t('practice.sequenceSorting'),
+                            subtitle: AppI18n.t('practice.sequenceSortingDesc'),
+                            icon: Icons.sort_rounded,
+                            color: LudiColors.gold,
+                            accuracy: practiceState.getAccuracy('sorting'),
+                            onTap: () => _startPractice(
+                              context,
+                              const SequenceSortingScreen(),
+                              practiceState,
+                            ),
+                          ),
+                          _DrillSpec(
+                            title: AppI18n.t('practice.rulesQuiz'),
+                            subtitle: AppI18n.t('practice.rulesQuizDesc'),
+                            icon: Icons.quiz_rounded,
+                            color: LudiColors.plum,
+                            accuracy: practiceState.getAccuracy('rules'),
+                            onTap: () => _startPractice(
+                              context,
+                              const RulesQuizScreen(),
+                              practiceState,
+                            ),
+                          ),
+                        ];
+
+                        final speedCard = _PracticeModeCard(
+                          title: AppI18n.t('practice.speedChallenge'),
+                          subtitle: AppI18n.t('practice.speedChallengeDesc'),
+                          icon: Icons.bolt_rounded,
+                          color: LudiColors.ember,
+                          accuracy: null,
+                          speedBest: practiceState.speedBest,
+                          canPlay: practiceState.canPractice,
+                          onTap: () => _startPractice(
+                            context,
+                            const SpeedChallengeScreen(),
+                            practiceState,
+                          ),
+                        );
+
+                        if (!isWide) {
+                          return Column(
+                            children: [
+                              for (final d in drills) ...[
+                                _PracticeModeCard(
+                                  title: d.title,
+                                  subtitle: d.subtitle,
+                                  icon: d.icon,
+                                  color: d.color,
+                                  accuracy: d.accuracy,
+                                  canPlay: practiceState.canPractice,
+                                  onTap: d.onTap,
+                                ),
+                                const SizedBox(height: 11),
+                              ],
+                              speedCard,
+                            ],
+                          );
+                        }
+
+                        return Column(
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _PracticeGridTile(
+                                    spec: drills[0],
+                                    canPlay: practiceState.canPractice,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _PracticeGridTile(
+                                    spec: drills[1],
+                                    canPlay: practiceState.canPractice,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _PracticeGridTile(
+                                    spec: drills[2],
+                                    canPlay: practiceState.canPractice,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _PracticeGridTile(
+                                    spec: drills[3],
+                                    canPlay: practiceState.canPractice,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            speedCard,
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+
+                // Recent activity
+                if (practiceState.results.isNotEmpty) ...[
+                  _constrainedSliver(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 24, 18, 12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 4,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              color: LudiColors.gold,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            AppI18n.t('practice.recentActivity'),
+                            style: LudiText.title(color: LudiColors.ink),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  _constrainedSliver(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: _RecentActivityList(
+                        results: practiceState.results.reversed.take(5).toList(),
+                      ),
+                    ),
+                  ),
+                ],
+
+                // Bottom padding
+                const SliverToBoxAdapter(child: SizedBox(height: 80)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -393,6 +466,119 @@ class _PracticeContent extends StatelessWidget {
   }
 }
 
+class _DrillSpec {
+  const _DrillSpec({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    required this.accuracy,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final double? accuracy;
+  final VoidCallback onTap;
+}
+
+class _PracticeGridTile extends StatelessWidget {
+  const _PracticeGridTile({required this.spec, required this.canPlay});
+
+  final _DrillSpec spec;
+  final bool canPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: spec.onTap,
+      child: LudiCard(
+        bottomLip: true,
+        padding: const EdgeInsets.all(15),
+        borderRadius: 18,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: spec.color.withAlpha(24),
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: spec.color.withAlpha(65),
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Icon(spec.icon, color: spec.color, size: 23),
+                ),
+                const Spacer(),
+                if (spec.accuracy != null && spec.accuracy! > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: spec.color.withAlpha(20),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: spec.color.withAlpha(55)),
+                    ),
+                    child: Text(
+                      '${(spec.accuracy! * 100).round()}%',
+                      style: ludiFont(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: spec.color,
+                      ),
+                    ),
+                  )
+                else
+                  Icon(
+                    canPlay
+                        ? Icons.chevron_right_rounded
+                        : Icons.lock_outline_rounded,
+                    color: canPlay
+                        ? LudiColors.inkMuted
+                        : LudiColors.warmBorderStrong,
+                    size: 21,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              spec.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ludiFont(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: LudiColors.ink,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              spec.subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: ludiFont(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: LudiColors.inkSecondary,
+                height: 1.3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DailyAttemptsCard extends StatelessWidget {
   final int attemptsRemaining;
   final bool isPremium;
@@ -413,7 +599,7 @@ class _DailyAttemptsCard extends StatelessWidget {
       ),
       padding: const EdgeInsets.only(bottom: 3.5),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           gradient: isPremium
               ? const LinearGradient(
@@ -427,14 +613,15 @@ class _DailyAttemptsCard extends StatelessWidget {
                   end: Alignment.bottomRight,
                 ),
           borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white.withAlpha(35), width: 1),
         ),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
-                color: Colors.white.withAlpha(42),
+                color: Colors.white.withAlpha(40),
                 borderRadius: BorderRadius.circular(13),
               ),
               child: Icon(
@@ -442,10 +629,10 @@ class _DailyAttemptsCard extends StatelessWidget {
                     ? Icons.all_inclusive_rounded
                     : Icons.local_fire_department_rounded,
                 color: Colors.white,
-                size: 24,
+                size: 23,
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 13),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -455,7 +642,7 @@ class _DailyAttemptsCard extends StatelessWidget {
                         ? AppI18n.t('practice.unlimitedPractice')
                         : AppI18n.t('practice.dailyPractice'),
                     style: ludiFont(
-                      fontSize: 16,
+                      fontSize: 15.5,
                       fontWeight: FontWeight.w900,
                       color: Colors.white,
                     ),
@@ -476,7 +663,7 @@ class _DailyAttemptsCard extends StatelessWidget {
                     style: ludiFont(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: Colors.white.withAlpha(220),
+                      color: Colors.white.withAlpha(225),
                     ),
                   ),
                 ],
@@ -495,9 +682,9 @@ class _DailyAttemptsCard extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: available
                           ? Colors.white
-                          : Colors.white.withAlpha(65),
+                          : Colors.white.withAlpha(60),
                       border: Border.all(
-                        color: Colors.white.withAlpha(180),
+                        color: Colors.white.withAlpha(185),
                         width: 1.5,
                       ),
                     ),
@@ -527,7 +714,7 @@ class _WeaknessCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: LudiColors.goldTint,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: LudiColors.goldBorder, width: 1.25),
       ),
       child: Column(
@@ -551,7 +738,7 @@ class _WeaknessCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (report.weakestTiles.isNotEmpty)
             Row(
               children: [
@@ -563,29 +750,14 @@ class _WeaknessCard extends StatelessWidget {
                     color: LudiColors.inkSecondary,
                   ),
                 ),
-                ...report.weakestTiles.take(3).map(
-                  (tile) => Container(
-                    width: 28,
-                    height: 37,
-                    margin: const EdgeInsets.only(right: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: LudiColors.gold, width: 1.2),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: Image.asset(
-                        'assets/tiles/$tile.png',
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                ),
+                const SizedBox(width: 4),
+                ...report.weakestTiles
+                    .take(3)
+                    .map((tile) => MahjongTile(tileId: tile, size: 28)),
               ],
             ),
           if (report.weakestCategories.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               AppI18n.t('practice.focusOn').replaceAll(
                 '{categories}',
@@ -604,6 +776,8 @@ class _WeaknessCard extends StatelessWidget {
   }
 }
 
+/// Flagship emerald baize hero card for the 4-Player HK Mahjong Practice Table
+/// with sculpted 3D tile preview and AI Coach Review badge.
 class _TablePracticeCard extends StatelessWidget {
   const _TablePracticeCard({required this.onTap});
 
@@ -611,91 +785,253 @@ class _TablePracticeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: LudiColors.tableRim,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: LudiShadows.elevated,
-      ),
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Ink(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [LudiColors.tableFelt, LudiColors.tableFeltDark],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: LudiColors.goldBright.withAlpha(90),
-                width: 1.25,
-              ),
+    final isZh = AppI18n.current == DisplayLang.zh;
+
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          color: LudiColors.tableRim,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: LudiColors.tableFeltDark.withAlpha(78),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
             ),
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(26),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: LudiColors.goldBright.withAlpha(110),
-                      width: 1,
+          ],
+        ),
+        padding: const EdgeInsets.only(bottom: 5),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(22),
+            child: Ink(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    LudiColors.tableFeltLight,
+                    LudiColors.tableFelt,
+                    LudiColors.tableFeltDark,
+                  ],
+                  stops: [0.0, 0.55, 1.0],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: LudiColors.goldBright.withAlpha(125),
+                  width: 1.4,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(21),
+                child: Stack(
+                  children: [
+                    // Subtle ambient baize spotlight
+                    Positioned(
+                      right: -24,
+                      top: -28,
+                      child: Container(
+                        width: 140,
+                        height: 140,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withAlpha(14),
+                        ),
+                      ),
                     ),
-                  ),
-                  child: const Icon(
-                    Icons.table_restaurant_rounded,
-                    color: LudiColors.goldBright,
-                    size: 25,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppI18n.t('table.play'),
-                        style: ludiFont(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Top badges: HK 4-Player Felt Preview + AI Coach Review Included
+                          Wrap(
+                            spacing: 7,
+                            runSpacing: 6,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withAlpha(55),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withAlpha(55),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.table_restaurant_rounded,
+                                      size: 13,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        isZh ? '香港四人牌桌' : '4-Player HK Table',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: ludiFont(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      LudiColors.goldGlow,
+                                      LudiColors.gold,
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withAlpha(90),
+                                    width: 0.9,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.auto_awesome_rounded,
+                                      size: 13,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        isZh
+                                            ? '附 AI 教練復盤'
+                                            : 'AI Coach Review Included',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: ludiFont(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 13),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      AppI18n.t('table.play'),
+                                      style: ludiFont(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.white,
+                                        height: 1.15,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      AppI18n.t('table.playDesc'),
+                                      style: ludiFont(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white.withAlpha(220),
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              // Mini fanned 3D HK Mahjong tiles preview
+                              SizedBox(
+                                width: 78,
+                                height: 48,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Positioned(
+                                      left: 0,
+                                      top: 5,
+                                      child: Transform.rotate(
+                                        angle: -0.16,
+                                        child: const MahjongTile(
+                                          tileId: 'm1',
+                                          size: 27,
+                                        ),
+                                      ),
+                                    ),
+                                    const Positioned(
+                                      left: 22,
+                                      top: 1,
+                                      child: MahjongTile(
+                                        tileId: 'p5',
+                                        size: 28,
+                                      ),
+                                    ),
+                                    Positioned(
+                                      left: 44,
+                                      top: 5,
+                                      child: Transform.rotate(
+                                        angle: 0.16,
+                                        child: const MahjongTile(
+                                          tileId: 'red',
+                                          size: 27,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withAlpha(32),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withAlpha(65),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: Colors.white,
+                                  size: 19,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        AppI18n.t('table.playDesc'),
-                        style: ludiFont(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withAlpha(210),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(28),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 19,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -732,18 +1068,18 @@ class _PracticeModeCard extends StatelessWidget {
       child: LudiCard(
         bottomLip: true,
         padding: const EdgeInsets.all(15),
-        borderRadius: 17,
+        borderRadius: 18,
         child: Row(
           children: [
             Container(
-              width: 50,
-              height: 50,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
                 color: color.withAlpha(24),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: color.withAlpha(65), width: 1.25),
               ),
-              child: Icon(icon, color: color, size: 26),
+              child: Icon(icon, color: color, size: 25),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -911,7 +1247,7 @@ class _RecentActivityList extends StatelessWidget {
   Widget build(BuildContext context) {
     return LudiCard(
       padding: EdgeInsets.zero,
-      borderRadius: 16,
+      borderRadius: 18,
       child: Column(
         children: results.asMap().entries.map((entry) {
           final index = entry.key;
@@ -1016,7 +1352,7 @@ class _WrongAnswerPracticeCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: LudiColors.coralTint,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: LudiColors.coralBorder, width: 1.25),
         ),
         child: Row(

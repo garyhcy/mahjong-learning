@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// ── MahjongTile widget ──
+import '../theme/ludi_theme.dart';
+
+/// Sculpted 3D Hong Kong Mahjong tile widget with an emerald-jade backing
+/// bevel, warm carved ivory face, tactile bottom depth edge, and smooth
+/// animated lift + glow when [highlighted].
+///
+/// Always renders strictly inside `size x (size * 4/3)` layout bounds so
+/// micro-sized tiles (`15px`–`24px`) on compact tables never overflow.
 class MahjongTile extends StatelessWidget {
   final String tileId;
   final double size;
@@ -17,59 +24,189 @@ class MahjongTile extends StatelessWidget {
     this.isDragging = false,
   });
 
-  Color get _borderColor {
-    if (isCorrect == true) return const Color(0xFF2E7D32);
-    if (isCorrect == false) return const Color(0xFF4CAF50);
-    if (highlighted) return const Color(0xFFE8B93E);
-    return const Color(0xFFE0D5C0);
+  Color get _rimColor {
+    if (isCorrect == true) return LudiColors.jade;
+    if (isCorrect == false) return LudiColors.coral;
+    if (highlighted) return LudiColors.gold;
+    return const Color(0xFFE3DAC7);
   }
 
-  double get _borderWidth {
-    if (isCorrect != null || highlighted) return 2.5;
-    return 1.5;
+  List<Color> get _backGradient {
+    if (isCorrect == true) {
+      return const [LudiColors.jadeBright, LudiColors.jadeDeep];
+    }
+    if (isCorrect == false) {
+      return const [LudiColors.coral, LudiColors.coralLip];
+    }
+    if (highlighted) {
+      return const [LudiColors.goldBright, LudiColors.goldLip];
+    }
+    return const [LudiColors.jadeBack, LudiColors.jadeBackDark];
   }
 
   @override
   Widget build(BuildContext context) {
-    final effectiveSize = isDragging ? size * 1.1 : size;
+    final effectiveSize = isDragging ? size * 1.08 : size;
     final tileWidth = effectiveSize;
     final tileHeight = effectiveSize * 4 / 3;
+    final isMicro = effectiveSize < 24;
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      width: tileWidth,
-      height: tileHeight,
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: _borderColor, width: _borderWidth),
-        boxShadow: isDragging
-            ? [
-                BoxShadow(
-                  color: Colors.black.withAlpha(40),
-                  blurRadius: 8,
-                  offset: const Offset(2, 4),
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withAlpha(15),
-                  blurRadius: 3,
-                  offset: const Offset(1, 1),
-                ),
-              ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
-        child: Image.asset(
-          'assets/tiles/$tileId.png',
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => Container(
-            color: const Color(0xFFFFF8F0),
-            child: Center(
-              child: Text(
-                tileId,
-                style: const TextStyle(fontSize: 11, color: Color(0xFFBDBDBD)),
+    final outerRadius = (effectiveSize * 0.145).clamp(3.0, 9.5);
+    final innerRadius = (outerRadius - 1.2).clamp(2.2, 8.2);
+    final jadeBackLip = (effectiveSize * 0.088).clamp(1.6, 4.4);
+    final ivoryLip = (effectiveSize * 0.042).clamp(0.7, 2.0);
+    final sideLip = isMicro ? 0.0 : (effectiveSize * 0.024).clamp(0.5, 1.3);
+    final borderWidth = (isCorrect != null || highlighted)
+        ? (isMicro ? 1.4 : 2.1)
+        : (isMicro ? 0.75 : 1.05);
+    final faceInset = isMicro ? 0.5 : (effectiveSize * 0.035).clamp(1.0, 2.6);
+
+    final double liftY = highlighted
+        ? (effectiveSize < 26 ? -4.0 : -6.0)
+        : (isDragging ? -4.0 : 0.0);
+
+    final List<BoxShadow> shadows;
+    if (isDragging) {
+      shadows = [
+        BoxShadow(
+          color: LudiColors.jadeDeep.withAlpha(65),
+          blurRadius: 14,
+          offset: const Offset(0, 8),
+        ),
+        BoxShadow(
+          color: LudiColors.gold.withAlpha(55),
+          blurRadius: 10,
+          spreadRadius: 0.5,
+        ),
+      ];
+    } else if (highlighted) {
+      shadows = [
+        BoxShadow(
+          color: LudiColors.gold.withAlpha(115),
+          blurRadius: isMicro ? 6 : 12,
+          spreadRadius: isMicro ? 0.4 : 1.0,
+          offset: const Offset(0, 2),
+        ),
+        BoxShadow(
+          color: LudiColors.jade.withAlpha(55),
+          blurRadius: isMicro ? 5 : 10,
+          offset: const Offset(0, 5),
+        ),
+      ];
+    } else if (isCorrect == true) {
+      shadows = [
+        BoxShadow(
+          color: LudiColors.jade.withAlpha(90),
+          blurRadius: 10,
+          offset: const Offset(0, 3),
+        ),
+      ];
+    } else if (isCorrect == false) {
+      shadows = [
+        BoxShadow(
+          color: LudiColors.coral.withAlpha(90),
+          blurRadius: 10,
+          offset: const Offset(0, 3),
+        ),
+      ];
+    } else {
+      shadows = [
+        BoxShadow(
+          color: const Color(0xFF1A2E22).withAlpha(isMicro ? 26 : 36),
+          blurRadius: isMicro ? 2.5 : 5.5,
+          offset: Offset(0, isMicro ? 1.5 : 2.8),
+        ),
+      ];
+    }
+
+    return RepaintBoundary(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        width: tileWidth,
+        height: tileHeight,
+        margin: EdgeInsets.symmetric(horizontal: isMicro ? 1.5 : 2.0),
+        transform: Matrix4.translationValues(0, liftY, 0),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(outerRadius),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: _backGradient,
+          ),
+          boxShadow: shadows,
+        ),
+        padding: EdgeInsets.fromLTRB(sideLip, sideLip, sideLip, jadeBackLip),
+        child: Container(
+          decoration: BoxDecoration(
+            color: highlighted ? LudiColors.goldBorder : LudiColors.tileBevel,
+            borderRadius: BorderRadius.circular(innerRadius),
+          ),
+          padding: EdgeInsets.only(bottom: ivoryLip),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [LudiColors.tileIvoryTop, LudiColors.tileIvoryBottom],
+              ),
+              borderRadius: BorderRadius.circular(innerRadius),
+              border: Border.all(color: _rimColor, width: borderWidth),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(
+                (innerRadius - borderWidth * 0.5).clamp(1.5, 8.0),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.all(faceInset),
+                    child: Image.asset(
+                      'assets/tiles/$tileId.png',
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                      filterQuality: FilterQuality.medium,
+                      errorBuilder: (context, error, stackTrace) => ColoredBox(
+                        color: LudiColors.tileIvoryTop,
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              tileId,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: LudiColors.inkMuted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (!isMicro)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: tileHeight * 0.22,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.white.withAlpha(highlighted ? 95 : 65),
+                                Colors.white.withAlpha(0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

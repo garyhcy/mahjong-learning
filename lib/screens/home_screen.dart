@@ -1,13 +1,16 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../models/mahjong_data.dart';
 import '../providers/game_state.dart';
 import '../screens/learn_screen.dart';
-import '../services/audio_service.dart';
 import '../services/app_i18n.dart';
-import '../models/mahjong_data.dart';
+import '../services/audio_service.dart';
 import '../theme/ludi_theme.dart';
-import '../widgets/mascot_widget.dart';
 import '../widgets/daily_goal_card.dart';
+import '../widgets/mascot_widget.dart';
 import '../widgets/stage_map.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -16,119 +19,20 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final game = context.watch<GameState>();
-    final totalLessons = game.stages.fold(0, (sum, s) => sum + s.lessonCount);
-    final unitProgress = totalLessons > 0
-        ? (game.completedLessons / totalLessons * 7).round().clamp(0, 7)
-        : 3;
 
     return Scaffold(
-      backgroundColor: LudiColors.ivoryCanvas,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            // Subtle warm ivory watercolor backdrop
-            const _BackgroundTrees(),
-            Column(
-              children: [
-                _buildTopBar(game),
-                _buildUnitBanner(context, game, unitProgress),
-                const SizedBox(height: 6),
-                Expanded(child: _buildLearningPath(context, game)),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ─── Top Stats Bar ───
-  Widget _buildTopBar(GameState game) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 652),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: LudiColors.ivoryElevated,
-                  border: Border.all(color: LudiColors.jade, width: 2.2),
-                  boxShadow: LudiShadows.soft,
-                ),
-                child: ClipOval(
-                  child: Image.asset(
-                    'assets/images/logo.png',
-                    width: 40,
-                    height: 40,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.medium,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              _buildStatPill(
-                icon: Icons.local_fire_department_rounded,
-                value: '${game.streak}',
-                color: LudiColors.ember,
-                bg: LudiColors.emberTint,
-              ),
-              const SizedBox(width: 8),
-              _buildStatPill(
-                icon: Icons.diamond_rounded,
-                value: '${game.xp}',
-                color: LudiColors.sky,
-                bg: LudiColors.skyTint,
-              ),
-              const SizedBox(width: 8),
-              _buildStatPill(
-                icon: Icons.favorite_rounded,
-                value: game.isPremium ? '∞' : '${game.hearts}',
-                color: LudiColors.coral,
-                bg: LudiColors.coralTint,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatPill({
-    required IconData icon,
-    required String value,
-    required Color color,
-    required Color bg,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: LudiColors.ivoryElevated,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: LudiColors.warmBorder, width: 1.2),
-        boxShadow: LudiShadows.soft,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      backgroundColor: LudiColors.ivoryTop,
+      body: Stack(
         children: [
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-            child: Icon(icon, color: color, size: 14),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            value,
-            style: ludiFont(
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-              color: LudiColors.ink,
+          // Crisp luminous Warm Ivory & subtle HK tile-lattice backdrop
+          const LudiIvoryBackdrop(),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                _StickyTopHud(game: game),
+                Expanded(child: _buildScrollBody(context, game)),
+              ],
             ),
           ),
         ],
@@ -136,22 +40,62 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  // ─── Scrollable Learning Hub ───
+  Widget _buildScrollBody(BuildContext context, GameState game) {
+    final stages = game.stages;
+    if (stages.isEmpty) {
+      return Center(
+        child: Text(
+          AppI18n.t('home.noStages'),
+          style: LudiText.subtitle(color: LudiColors.inkMuted),
+        ),
+      );
+    }
+
+    final currentIndex = stages.indexWhere(
+      (s) => s.isUnlocked && s.progress < 1.0,
+    );
+    final startIndex = game.placementStartStage.clamp(0, stages.length - 1);
+    final visibleStages = startIndex > 0 ? stages.sublist(startIndex) : stages;
+    final visibleCurrent = currentIndex < startIndex
+        ? 0
+        : (currentIndex - startIndex).clamp(0, visibleStages.length - 1);
+    final goalStage = currentIndex >= startIndex
+        ? stages[currentIndex]
+        : stages[startIndex];
+    final heroStageIndex = currentIndex >= startIndex
+        ? currentIndex
+        : startIndex;
+
+    return ListView(
+      padding: const EdgeInsets.only(top: 10, bottom: 48),
+      children: [
+        _buildUnitBanner(context, game, heroStageIndex),
+        const SizedBox(height: 6),
+        DailyGoalCard(
+          game: game,
+          onStartLesson: () => _openStage(context, game, goalStage),
+        ),
+        if (startIndex > 0)
+          _earlierStagesHeader(context, game, stages.sublist(0, startIndex)),
+        const SizedBox(height: 8),
+        StageMap(
+          stages: visibleStages,
+          currentIndex: visibleCurrent,
+          numberOffset: startIndex,
+          onStageTap: (stage) => _openStage(context, game, stage),
+          onLockedTap: (stage) => _showLockedStage(context, stage),
+        ),
+      ],
+    );
+  }
+
   // ─── Current Stage Hero Banner ───
   Widget _buildUnitBanner(
     BuildContext context,
     GameState game,
-    int unitProgress,
+    int stageIndex,
   ) {
-    final currentStageIndex = game.stages.indexWhere(
-      (s) => s.isUnlocked && s.progress < 1.0,
-    );
-    final startIndex = game.placementStartStage.clamp(
-      0,
-      game.stages.isEmpty ? 0 : game.stages.length - 1,
-    );
-    final stageIndex = currentStageIndex >= startIndex
-        ? currentStageIndex
-        : startIndex;
     final stage = game.stages.isNotEmpty ? game.stages[stageIndex] : null;
     final title = stage?.localizedTitle ?? AppI18n.t('home.mahjongBasics');
     final stageNum = stageIndex + 1;
@@ -163,13 +107,13 @@ class HomeScreen extends StatelessWidget {
     final crownsTotal = game.stages.length;
 
     final stageColor = stage?.color ?? LudiColors.jade;
-    final bannerTop = Color.lerp(stageColor, LudiColors.jadeDeep, 0.10)!;
-    final bannerBottom = Color.lerp(stageColor, LudiColors.jadeDeep, 0.34)!;
-    final bannerLip = Color.lerp(stageColor, Colors.black, 0.38)!;
+    final bannerTop = Color.lerp(stageColor, LudiColors.jadeDeep, 0.12)!;
+    final bannerBottom = Color.lerp(stageColor, LudiColors.jadeDeep, 0.38)!;
+    final bannerLip = Color.lerp(stageColor, Colors.black, 0.40)!;
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 652),
+        constraints: const BoxConstraints(maxWidth: 592),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: GestureDetector(
@@ -180,15 +124,15 @@ class HomeScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: [
                   BoxShadow(
-                    color: stageColor.withAlpha(65),
+                    color: stageColor.withAlpha(62),
                     blurRadius: 18,
                     offset: const Offset(0, 7),
                   ),
                 ],
               ),
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(bottom: 4.5),
               child: Container(
-                height: 132,
+                height: 124,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
                   gradient: LinearGradient(
@@ -197,7 +141,7 @@ class HomeScreen extends StatelessWidget {
                     end: Alignment.bottomRight,
                   ),
                   border: Border.all(
-                    color: Colors.white.withAlpha(35),
+                    color: Colors.white.withAlpha(42),
                     width: 1,
                   ),
                 ),
@@ -207,7 +151,7 @@ class HomeScreen extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       Positioned(
-                        top: -22,
+                        top: -24,
                         right: 68,
                         child: Container(
                           width: 96,
@@ -219,11 +163,11 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       Positioned(
-                        bottom: -28,
+                        bottom: -30,
                         left: 24,
                         child: Container(
-                          width: 78,
-                          height: 78,
+                          width: 80,
+                          height: 80,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: Colors.white.withAlpha(12),
@@ -232,53 +176,59 @@ class HomeScreen extends StatelessWidget {
                       ),
                       const Positioned(
                         right: 8,
-                        bottom: 0,
+                        bottom: -2,
                         child: MascotWidget(
                           expression: MascotExpression.wink,
-                          size: 108,
+                          size: 102,
                         ),
                       ),
                       Positioned(
-                        left: 18,
+                        left: 16,
                         top: 0,
                         bottom: 0,
-                        right: 112,
+                        right: 98,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Row(
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 3.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withAlpha(38),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    '${AppI18n.t('home.stage')} $stageNum',
-                                    style: ludiFont(
-                                      color: Colors.white,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.4,
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withAlpha(38),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      '${AppI18n.t('home.stage')} $stageNum',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: ludiFont(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.3,
+                                      ),
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 7),
+                                const SizedBox(width: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
+                                    horizontal: 7,
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
                                     color: LudiColors.gold.withAlpha(78),
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
-                                      color: LudiColors.goldBright.withAlpha(150),
+                                      color: LudiColors.goldBright.withAlpha(
+                                        155,
+                                      ),
                                       width: 1,
                                     ),
                                   ),
@@ -287,17 +237,17 @@ class HomeScreen extends StatelessWidget {
                                     children: [
                                       Image.asset(
                                         'assets/images/crown.png',
-                                        width: 15,
-                                        height: 15,
+                                        width: 13,
+                                        height: 13,
                                         fit: BoxFit.contain,
                                         filterQuality: FilterQuality.medium,
                                       ),
-                                      const SizedBox(width: 4),
+                                      const SizedBox(width: 3),
                                       Text(
-                                        '$crownsEarned / $crownsTotal',
+                                        '$crownsEarned/$crownsTotal',
                                         style: ludiFont(
                                           color: Colors.white,
-                                          fontSize: 11.5,
+                                          fontSize: 10.5,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
@@ -306,26 +256,26 @@ class HomeScreen extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 7),
+                            const SizedBox(height: 6),
                             Text(
                               title,
                               style: ludiFont(
                                 color: Colors.white,
-                                fontSize: 21,
+                                fontSize: 20,
                                 fontWeight: FontWeight.w900,
                                 height: 1.15,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 11),
+                            const SizedBox(height: 10),
                             Row(
                               children: [
                                 Expanded(
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(6),
                                     child: SizedBox(
-                                      height: 8,
+                                      height: 8.5,
                                       child: Row(
                                         children: [
                                           if (stageProgress > 0)
@@ -335,7 +285,7 @@ class HomeScreen extends StatelessWidget {
                                                 decoration: const BoxDecoration(
                                                   gradient: LinearGradient(
                                                     colors: [
-                                                      LudiColors.goldBright,
+                                                      LudiColors.goldGlow,
                                                       LudiColors.gold,
                                                     ],
                                                   ),
@@ -346,7 +296,9 @@ class HomeScreen extends StatelessWidget {
                                             Flexible(
                                               flex: stageTotal - stageProgress,
                                               child: Container(
-                                                color: Colors.white.withAlpha(50),
+                                                color: Colors.white.withAlpha(
+                                                  52,
+                                                ),
                                               ),
                                             ),
                                         ],
@@ -379,52 +331,6 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  // ─── Learning Path (Mahjong Tile Trail) ───
-  Widget _buildLearningPath(BuildContext context, GameState game) {
-    final stages = game.stages;
-    if (stages.isEmpty) {
-      return Center(
-        child: Text(
-          AppI18n.t('home.noStages'),
-          style: LudiText.subtitle(color: LudiColors.inkMuted),
-        ),
-      );
-    }
-
-    final currentIndex = stages.indexWhere(
-      (s) => s.isUnlocked && s.progress < 1.0,
-    );
-
-    final startIndex = game.placementStartStage.clamp(0, stages.length - 1);
-    final visibleStages = startIndex > 0 ? stages.sublist(startIndex) : stages;
-    final visibleCurrent = currentIndex < startIndex
-        ? 0
-        : (currentIndex - startIndex).clamp(0, visibleStages.length - 1);
-    final goalStage = currentIndex >= startIndex
-        ? stages[currentIndex]
-        : stages[startIndex];
-
-    return ListView(
-      padding: const EdgeInsets.only(top: 6, bottom: 44),
-      children: [
-        DailyGoalCard(
-          game: game,
-          onStartLesson: () => _openStage(context, game, goalStage),
-        ),
-        if (startIndex > 0)
-          _earlierStagesHeader(context, game, stages.sublist(0, startIndex)),
-        const SizedBox(height: 4),
-        StageMap(
-          stages: visibleStages,
-          currentIndex: visibleCurrent,
-          numberOffset: startIndex,
-          onStageTap: (stage) => _openStage(context, game, stage),
-          onLockedTap: (stage) => _showLockedStage(context, stage),
-        ),
-      ],
-    );
-  }
-
   Widget _earlierStagesHeader(
     BuildContext context,
     GameState game,
@@ -433,12 +339,12 @@ class HomeScreen extends StatelessWidget {
     final cleared = earlier.where((stage) => stage.progress >= 1.0).length;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620),
+        constraints: const BoxConstraints(maxWidth: 592),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: LudiCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            borderRadius: 14,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            borderRadius: 15,
             child: Row(
               children: [
                 const Icon(
@@ -447,15 +353,19 @@ class HomeScreen extends StatelessWidget {
                   color: LudiColors.inkSecondary,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  AppI18n.t('home.earlierStages'),
-                  style: ludiFont(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: LudiColors.inkSecondary,
+                Expanded(
+                  child: Text(
+                    AppI18n.t('home.earlierStages'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ludiFont(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: LudiColors.inkSecondary,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 TextButton(
                   onPressed: () => _showEarlierStages(context, game, earlier),
                   style: TextButton.styleFrom(
@@ -618,21 +528,371 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _BackgroundTrees extends StatelessWidget {
-  const _BackgroundTrees();
+/// Crisp frosted sticky top HUD displaying Ludi crest + rank pill on the left
+/// and Flame Streak, Gold XP gem, and Live Hearts / Gold PRO badge on the right.
+class _StickyTopHud extends StatelessWidget {
+  const _StickyTopHud({required this.game});
+
+  final GameState game;
+
+  String _rankLabel(int xp) {
+    final isZh = AppI18n.current == DisplayLang.zh;
+    if (xp >= 2500) return isZh ? '雀神' : 'Master';
+    if (xp >= 500) return isZh ? '好手' : 'Scholar';
+    return isZh ? '雀仔' : 'Sparrow';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: IgnorePointer(
-        child: Opacity(
-          opacity: 0.72,
-          child: Image.asset(
-            'assets/images/background.png',
-            fit: BoxFit.fitWidth,
-            alignment: Alignment.topCenter,
-            repeat: ImageRepeat.repeatY,
+    final rank = _rankLabel(game.xp);
+    final isMaster = game.xp >= 2500;
+
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          decoration: BoxDecoration(
+            color: LudiColors.ivoryTop.withAlpha(232),
+            border: const Border(
+              bottom: BorderSide(color: LudiColors.warmBorder, width: 1),
+            ),
           ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final showRank = constraints.maxWidth >= 340;
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: LudiColors.ivoryElevated,
+                                  border: Border.all(
+                                    color: LudiColors.jade,
+                                    width: 2,
+                                  ),
+                                  boxShadow: LudiShadows.soft,
+                                ),
+                                child: ClipOval(
+                                  child: Image.asset(
+                                    'assets/images/logo.png',
+                                    width: 34,
+                                    height: 34,
+                                    fit: BoxFit.cover,
+                                    filterQuality: FilterQuality.medium,
+                                  ),
+                                ),
+                              ),
+                              if (showRank) ...[
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 4.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isMaster
+                                          ? LudiColors.goldTint
+                                          : LudiColors.jadeTint,
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: isMaster
+                                            ? LudiColors.goldBorder
+                                            : LudiColors.jadeBorder,
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          isMaster
+                                              ? Icons.workspace_premium_rounded
+                                              : Icons.spa_rounded,
+                                          size: 13,
+                                          color: isMaster
+                                              ? LudiColors.goldText
+                                              : LudiColors.jade,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            rank,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: ludiFont(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: isMaster
+                                                  ? LudiColors.goldText
+                                                  : LudiColors.jadeDeep,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        _HudStatPill(
+                          icon: Icons.local_fire_department_rounded,
+                          value: '${game.streak}',
+                          iconColor: LudiColors.ember,
+                          iconBg: LudiColors.emberTint,
+                        ),
+                        const SizedBox(width: 6),
+                        _HudStatPill(
+                          icon: Icons.bolt_rounded,
+                          value: '${game.xp}',
+                          iconColor: LudiColors.gold,
+                          iconBg: LudiColors.goldTint,
+                        ),
+                        const SizedBox(width: 6),
+                        if (game.isPremium)
+                          const _ProInfinityBadge()
+                        else
+                          _HeartsHudPill(hearts: game.hearts),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HudStatPill extends StatelessWidget {
+  const _HudStatPill({
+    required this.icon,
+    required this.value,
+    required this.iconColor,
+    required this.iconBg,
+  });
+
+  final IconData icon;
+  final String value;
+  final Color iconColor;
+  final Color iconBg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(5, 4, 9, 4),
+      decoration: BoxDecoration(
+        color: LudiColors.ivoryElevated,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: LudiColors.warmBorder, width: 1.15),
+        boxShadow: LudiShadows.soft,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+            child: Icon(icon, color: iconColor, size: 14),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            value,
+            style: ludiFont(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w900,
+              color: LudiColors.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProInfinityBadge extends StatelessWidget {
+  const _ProInfinityBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [LudiColors.goldGlow, LudiColors.gold],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withAlpha(110), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: LudiColors.gold.withAlpha(75),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '∞',
+            style: ludiFont(
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+              height: 1,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            'PRO',
+            style: ludiFont(
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeartsHudPill extends StatefulWidget {
+  const _HeartsHudPill({required this.hearts});
+
+  final int hearts;
+
+  @override
+  State<_HeartsHudPill> createState() => _HeartsHudPillState();
+}
+
+class _HeartsHudPillState extends State<_HeartsHudPill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _alertPulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  bool get _isLow => widget.hearts <= 1;
+
+  void _syncPulse() {
+    final disabled = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (_isLow && !disabled) {
+      if (!_alertPulse.isAnimating) {
+        _alertPulse.repeat(reverse: true);
+      }
+    } else {
+      if (_alertPulse.isAnimating) {
+        _alertPulse.stop();
+      }
+      _alertPulse.value = 0;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncPulse();
+  }
+
+  @override
+  void didUpdateWidget(covariant _HeartsHudPill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.hearts != widget.hearts) {
+      _syncPulse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _alertPulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _alertPulse,
+        builder: (context, child) {
+          final t = _isLow ? _alertPulse.value : 0.0;
+          return Container(
+            padding: const EdgeInsets.fromLTRB(5, 4, 9, 4),
+            decoration: BoxDecoration(
+              color: _isLow
+                  ? Color.lerp(
+                      LudiColors.ivoryElevated,
+                      LudiColors.coralTint,
+                      0.4 + t * 0.5,
+                    )
+                  : LudiColors.ivoryElevated,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: _isLow ? LudiColors.coral : LudiColors.warmBorder,
+                width: _isLow ? 1.4 : 1.15,
+              ),
+              boxShadow: _isLow
+                  ? [
+                      BoxShadow(
+                        color: LudiColors.coral.withAlpha(
+                          (36 + t * 68).round(),
+                        ),
+                        blurRadius: 8 + t * 5,
+                        spreadRadius: t * 1.2,
+                      ),
+                    ]
+                  : LudiShadows.soft,
+            ),
+            child: child,
+          );
+        },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: const BoxDecoration(
+                color: LudiColors.coralTint,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.favorite_rounded,
+                color: LudiColors.coral,
+                size: 14,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              '${widget.hearts}',
+              style: ludiFont(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w900,
+                color: _isLow ? LudiColors.coralText : LudiColors.ink,
+              ),
+            ),
+          ],
         ),
       ),
     );

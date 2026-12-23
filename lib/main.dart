@@ -259,98 +259,107 @@ class _LanguageSelectScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: LudiColors.ivoryCanvas,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 118,
-                      height: 118,
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: LudiColors.ivoryElevated,
-                        border: Border.all(
-                          color: LudiColors.jadeBorder,
-                          width: 2.5,
+      backgroundColor: LudiColors.ivoryTop,
+      body: Stack(
+        children: [
+          const LudiIvoryBackdrop(),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 28,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 118,
+                          height: 118,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: LudiColors.ivoryElevated,
+                            border: Border.all(
+                              color: LudiColors.jadeBorder,
+                              width: 2.5,
+                            ),
+                            boxShadow: LudiShadows.elevated,
+                          ),
+                          child: ClipOval(
+                            child: Image.asset(
+                              'assets/images/topbar_logo.png',
+                              width: 110,
+                              height: 110,
+                              fit: BoxFit.cover,
+                              filterQuality: FilterQuality.medium,
+                            ),
+                          ),
                         ),
-                        boxShadow: LudiShadows.elevated,
                       ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/images/topbar_logo.png',
-                          width: 110,
-                          height: 110,
-                          fit: BoxFit.cover,
-                          filterQuality: FilterQuality.medium,
+                      const SizedBox(height: 22),
+                      Text(
+                        AppI18n.t('auth.appName'),
+                        textAlign: TextAlign.center,
+                        style: ludiFont(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w900,
+                          color: LudiColors.jadeDeep,
+                          letterSpacing: -0.4,
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  Text(
-                    AppI18n.t('auth.appName'),
-                    textAlign: TextAlign.center,
-                    style: ludiFont(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w900,
-                      color: LudiColors.jadeDeep,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    AppI18n.t('lang.title'),
-                    textAlign: TextAlign.center,
-                    style: ludiFont(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                      color: LudiColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    AppI18n.t('lang.changeLater'),
-                    textAlign: TextAlign.center,
-                    style: LudiText.subtitle(color: LudiColors.inkMuted),
-                  ),
-                  const SizedBox(height: 28),
-                  LudiCard(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _LanguageOptionButton(
-                          tileMark: '中',
-                          tileColor: LudiColors.jade,
-                          tileBg: LudiColors.jadeTint,
-                          label: AppI18n.t('lang.chinese'),
-                          onTap: () => _pick(context, DisplayLang.zh),
+                      const SizedBox(height: 6),
+                      Text(
+                        AppI18n.t('lang.title'),
+                        textAlign: TextAlign.center,
+                        style: ludiFont(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: LudiColors.ink,
                         ),
-                        const SizedBox(height: 14),
-                        _LanguageOptionButton(
-                          tileMark: 'En',
-                          tileColor: LudiColors.goldText,
-                          tileBg: LudiColors.goldTint,
-                          label: AppI18n.t('lang.english'),
-                          onTap: () => _pick(context, DisplayLang.en),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        AppI18n.t('lang.changeLater'),
+                        textAlign: TextAlign.center,
+                        style: LudiText.subtitle(color: LudiColors.inkMuted),
+                      ),
+                      const SizedBox(height: 28),
+                      LudiCard(
+                        bottomLip: true,
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _LanguageOptionButton(
+                              tileMark: '中',
+                              tileColor: LudiColors.jade,
+                              tileBg: LudiColors.jadeTint,
+                              label: AppI18n.t('lang.chinese'),
+                              onTap: () => _pick(context, DisplayLang.zh),
+                            ),
+                            const SizedBox(height: 14),
+                            _LanguageOptionButton(
+                              tileMark: 'En',
+                              tileColor: LudiColors.goldText,
+                              tileBg: LudiColors.goldTint,
+                              label: AppI18n.t('lang.english'),
+                              onTap: () => _pick(context, DisplayLang.en),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -434,7 +443,23 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  static const List<String> _kPrecacheAssets = [
+    'assets/images/logo.png',
+    'assets/images/crown.png',
+    'assets/images/mascot_happy.png',
+    'assets/images/mascot_wink.png',
+    'assets/images/mascot_excited.png',
+    'assets/images/mascot_thinking.png',
+    'assets/tiles/m1.png',
+    'assets/tiles/p5.png',
+    'assets/tiles/s1.png',
+    'assets/tiles/red.png',
+    'assets/tiles/green.png',
+    'assets/tiles/east.png',
+  ];
+
   int _currentIndex = 0;
+  bool? _syncedPremium;
 
   final _screens = const [
     HomeScreen(),
@@ -447,11 +472,23 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     AnalyticsService.instance.screen('home');
-    // Start BGM when entering the main app (if enabled).
-    // Wrapped in .catchError so a BGM failure can never crash MainShell.
+    // Start BGM and warm up key UI assets after the first frame without
+    // blocking startup. Every async call catches errors defensively.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       AudioService().startBgm().catchError((_) {});
+      _precacheKeyAssets();
     });
+  }
+
+  Future<void> _precacheKeyAssets() async {
+    for (final path in _kPrecacheAssets) {
+      if (!mounted) return;
+      try {
+        await precacheImage(AssetImage(path), context);
+      } catch (_) {
+        // Ignore missing/test asset preload failures cleanly.
+      }
+    }
   }
 
   void switchToTab(int index) {
@@ -466,66 +503,96 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final isPremium = context.read<GameState>().isPremium;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<MatchState>().updatePremium(isPremium);
-    });
+    final isPremium = context.select<GameState, bool>((g) => g.isPremium);
+    if (_syncedPremium != isPremium) {
+      _syncedPremium = isPremium;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.read<MatchState>().updatePremium(isPremium);
+      });
+    }
     return Scaffold(
       body: ValueListenableBuilder<int>(
         valueListenable: AppI18n.languageNotifier,
         builder: (context, lang, child) {
-          // IndexedStack keeps every tab's State alive across tab switches, so
-          // CommunityScreen's leaderboard Stream stays subscribed (fixes region
-          // leaderboard disappearing after switching tabs and back). lang change
-          // still rebuilds each screen via the per-child ValueKey.
+          // IndexedStack keeps every tab's State alive across tab switches so
+          // CommunityScreen's leaderboard Stream stays subscribed, while
+          // TickerMode disables hidden tabs' animations to hold 60fps.
           return IndexedStack(
             index: _currentIndex,
-            children: _screens
-                .map((s) => KeyedSubtree(key: ValueKey(lang), child: s))
-                .toList(),
+            children: [
+              for (var i = 0; i < _screens.length; i++)
+                TickerMode(
+                  enabled: i == _currentIndex,
+                  child: KeyedSubtree(
+                    key: ValueKey('tab-$i-$lang'),
+                    child: _screens[i],
+                  ),
+                ),
+            ],
           );
         },
       ),
-      bottomNavigationBar: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Container(
-            decoration: BoxDecoration(
-              color: LudiColors.ivoryElevated.withAlpha(242),
-              border: const Border(
-                top: BorderSide(color: LudiColors.warmBorder, width: 1),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF1F2B24).withAlpha(14),
-                  blurRadius: 14,
-                  offset: const Offset(0, -3),
+      bottomNavigationBar: RepaintBoundary(
+        child: ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            child: Container(
+              decoration: BoxDecoration(
+                color: LudiColors.ivoryElevated.withAlpha(240),
+                border: const Border(
+                  top: BorderSide(color: LudiColors.warmBorder, width: 1),
                 ),
-              ],
-            ),
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _navItem(0, Icons.home_rounded, AppI18n.t('nav.home')),
-                    _navItem(
-                      1,
-                      Icons.people_rounded,
-                      AppI18n.t('nav.community'),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF1F2B24).withAlpha(16),
+                    blurRadius: 16,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                top: false,
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _navItem(
+                            0,
+                            Icons.home_rounded,
+                            Icons.home_outlined,
+                            AppI18n.t('nav.home'),
+                          ),
+                          _navItem(
+                            1,
+                            Icons.people_rounded,
+                            Icons.people_outline_rounded,
+                            AppI18n.t('nav.community'),
+                          ),
+                          _navItem(
+                            2,
+                            Icons.school_rounded,
+                            Icons.school_outlined,
+                            AppI18n.t('nav.practice'),
+                          ),
+                          _navItem(
+                            3,
+                            Icons.more_horiz_rounded,
+                            Icons.more_horiz_rounded,
+                            AppI18n.t('nav.more'),
+                          ),
+                        ],
+                      ),
                     ),
-                    _navItem(
-                      2,
-                      Icons.school_rounded,
-                      AppI18n.t('nav.practice'),
-                    ),
-                    _navItem(
-                      3,
-                      Icons.more_horiz_rounded,
-                      AppI18n.t('nav.more'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -535,7 +602,12 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _navItem(int index, IconData icon, String label) {
+  Widget _navItem(
+    int index,
+    IconData activeIcon,
+    IconData inactiveIcon,
+    String label,
+  ) {
     final active = _currentIndex == index;
     return GestureDetector(
       onTap: () {
@@ -544,22 +616,31 @@ class _MainShellState extends State<MainShell> {
       },
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 74,
+        width: 78,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              padding: EdgeInsets.symmetric(
+                horizontal: active ? 18 : 14,
+                vertical: 5,
+              ),
               decoration: BoxDecoration(
                 color: active ? LudiColors.jadeTint : Colors.transparent,
                 borderRadius: BorderRadius.circular(14),
+                border: active
+                    ? Border.all(
+                        color: LudiColors.jadeBorder.withAlpha(180),
+                        width: 1,
+                      )
+                    : null,
               ),
               child: Icon(
-                icon,
+                active ? activeIcon : inactiveIcon,
                 color: active ? LudiColors.jade : LudiColors.inkMuted,
-                size: 23,
+                size: active ? 23.5 : 22.5,
               ),
             ),
             const SizedBox(height: 3),
@@ -569,7 +650,7 @@ class _MainShellState extends State<MainShell> {
               overflow: TextOverflow.ellipsis,
               style: ludiFont(
                 fontSize: 11,
-                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                fontWeight: active ? FontWeight.w900 : FontWeight.w600,
                 color: active ? LudiColors.jadeDeep : LudiColors.inkMuted,
               ),
             ),

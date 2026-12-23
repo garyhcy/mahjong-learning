@@ -71,6 +71,91 @@ class ClaimOption {
   });
 }
 
+enum PlayerDecisionKind {
+  discard,
+  claimTaken,
+  claimPassed,
+  selfKongDeclared,
+}
+
+/// Lightweight immutable snapshot of a human player's decision during a hand,
+/// recorded for deterministic post-hand coaching without mutating game rules.
+class PlayerDecisionEvent {
+  final int turn;
+  final PlayerDecisionKind kind;
+  final List<String> handBefore;
+  final List<Meld> meldsBefore;
+  final List<String> flowersBefore;
+  final Map<int, List<Meld>> opponentMeldsBefore;
+  final Map<int, List<String>> opponentDiscardsBefore;
+  final String? chosenTile;
+  final String? offeredTile;
+  final int? fromSeat;
+  final List<ClaimOption> offeredClaims;
+  final ClaimOption? chosenClaim;
+  final List<SelfKongOption> offeredSelfKongs;
+  final SelfKongOption? chosenSelfKong;
+  final bool canSelfDrawBefore;
+  final bool causedDealIn;
+  final int? dealInWinner;
+  final BaoReason? triggeredBao;
+  final int? baoBeneficiary;
+  final int wallRemaining;
+
+  const PlayerDecisionEvent({
+    required this.turn,
+    required this.kind,
+    required this.handBefore,
+    required this.meldsBefore,
+    required this.flowersBefore,
+    required this.opponentMeldsBefore,
+    this.opponentDiscardsBefore = const {},
+    this.chosenTile,
+    this.offeredTile,
+    this.fromSeat,
+    this.offeredClaims = const [],
+    this.chosenClaim,
+    this.offeredSelfKongs = const [],
+    this.chosenSelfKong,
+    this.canSelfDrawBefore = false,
+    this.causedDealIn = false,
+    this.dealInWinner,
+    this.triggeredBao,
+    this.baoBeneficiary,
+    this.wallRemaining = 0,
+  });
+
+  PlayerDecisionEvent copyWith({
+    bool? causedDealIn,
+    int? dealInWinner,
+    BaoReason? triggeredBao,
+    int? baoBeneficiary,
+  }) {
+    return PlayerDecisionEvent(
+      turn: turn,
+      kind: kind,
+      handBefore: handBefore,
+      meldsBefore: meldsBefore,
+      flowersBefore: flowersBefore,
+      opponentMeldsBefore: opponentMeldsBefore,
+      opponentDiscardsBefore: opponentDiscardsBefore,
+      chosenTile: chosenTile,
+      offeredTile: offeredTile,
+      fromSeat: fromSeat,
+      offeredClaims: offeredClaims,
+      chosenClaim: chosenClaim,
+      offeredSelfKongs: offeredSelfKongs,
+      chosenSelfKong: chosenSelfKong,
+      canSelfDrawBefore: canSelfDrawBefore,
+      causedDealIn: causedDealIn ?? this.causedDealIn,
+      dealInWinner: dealInWinner ?? this.dealInWinner,
+      triggeredBao: triggeredBao ?? this.triggeredBao,
+      baoBeneficiary: baoBeneficiary ?? this.baoBeneficiary,
+      wallRemaining: wallRemaining,
+    );
+  }
+}
+
 class TableEngine {
   TableEngine({this.seed = 1, this.playerIsDealer = true});
 
@@ -114,8 +199,15 @@ class TableEngine {
 
   bool _canDiscard = false;
   final List<String> _log = [];
+  final List<PlayerDecisionEvent> _humanEvents = [];
+  int _humanTurnCount = 0;
+  int? _lastHumanDiscardEventIndex;
+  int? _lastHumanKongEventIndex;
+  bool _claimPassRecordedForWindow = false;
 
   List<String> get log => List.unmodifiable(_log);
+  List<PlayerDecisionEvent> get humanDecisionHistory =>
+      List.unmodifiable(_humanEvents);
   int get dealerIndex => playerIsDealer ? 0 : 1;
   String get roundWind => 'east';
   int get kongChain => _kongChain;
@@ -159,6 +251,11 @@ class TableEngine {
     _isFirstEastTurn = true;
     _isFirstEastDiscard = false;
     _pendingSelfKong = null;
+    _humanEvents.clear();
+    _humanTurnCount = 0;
+    _lastHumanDiscardEventIndex = null;
+    _lastHumanKongEventIndex = null;
+    _claimPassRecordedForWindow = false;
 
     for (var round = 0; round < 13; round++) {
       for (final p in players) {
@@ -295,10 +392,34 @@ class TableEngine {
   /// robbing-kong window if any opponent can legally rob it; otherwise
   /// completes the kong and draws a replacement tile immediately.
   bool declareSelfKong(SelfKongOption option) {
-    final legal = availableSelfKongs(option.player).any(
+    final available = availableSelfKongs(option.player);
+    final legal = available.any(
       (o) => o.kind == option.kind && o.tile == option.tile,
     );
     if (!legal) return false;
+
+    _claimPassRecordedForWindow = false;
+    if (players[option.player].isHuman) {
+      final human = players[option.player];
+      _humanTurnCount++;
+      _humanEvents.add(
+        PlayerDecisionEvent(
+          turn: _humanTurnCount,
+          kind: PlayerDecisionKind.selfKongDeclared,
+          handBefore: List<String>.unmodifiable(human.hand),
+          meldsBefore: List<Meld>.unmodifiable(human.melds),
+          flowersBefore: List<String>.unmodifiable(human.flowers),
+          opponentMeldsBefore: _snapshotOpponentMelds(),
+          opponentDiscardsBefore: _snapshotOpponentDiscards(),
+          chosenTile: option.tile,
+          offeredSelfKongs: List<SelfKongOption>.unmodifiable(available),
+          chosenSelfKong: option,
+          wallRemaining: wall.length,
+        ),
+      );
+      _lastHumanKongEventIndex = _humanEvents.length - 1;
+      _lastHumanDiscardEventIndex = null;
+    }
 
     // Rule 6.7 & 6.8: East declaring a concealed kong cancels Heavenly/Earthly.
     if (option.player == dealerIndex && _isFirstEastTurn) {
@@ -425,6 +546,31 @@ class TableEngine {
     final p = players[player];
     final index = p.hand.indexOf(tile);
     if (index < 0) return false;
+
+    _claimPassRecordedForWindow = false;
+    if (p.isHuman) {
+      final selfKongs = availableSelfKongs(player);
+      final canWinNow = scoreSelfDrawFor(player) != null;
+      _humanTurnCount++;
+      _humanEvents.add(
+        PlayerDecisionEvent(
+          turn: _humanTurnCount,
+          kind: PlayerDecisionKind.discard,
+          handBefore: List<String>.unmodifiable(p.hand),
+          meldsBefore: List<Meld>.unmodifiable(p.melds),
+          flowersBefore: List<String>.unmodifiable(p.flowers),
+          opponentMeldsBefore: _snapshotOpponentMelds(),
+          opponentDiscardsBefore: _snapshotOpponentDiscards(),
+          chosenTile: tile,
+          offeredSelfKongs: List<SelfKongOption>.unmodifiable(selfKongs),
+          canSelfDrawBefore: canWinNow,
+          wallRemaining: wall.length,
+        ),
+      );
+      _lastHumanDiscardEventIndex = _humanEvents.length - 1;
+      _lastHumanKongEventIndex = null;
+    }
+
     p.hand.removeAt(index);
     p.discards.add(tile);
     lastDiscard = tile;
@@ -651,6 +797,34 @@ class TableEngine {
 
   void applyClaim(ClaimOption option) {
     if (phase != TablePhase.awaitingClaim) return;
+    final actorPlayer = players[option.player];
+    if (actorPlayer.isHuman) {
+      final offered = pendingClaims
+          .where((c) => c.player == option.player)
+          .toList(growable: false);
+      _humanEvents.add(
+        PlayerDecisionEvent(
+          turn: _humanTurnCount == 0 ? 1 : _humanTurnCount,
+          kind: PlayerDecisionKind.claimTaken,
+          handBefore: List<String>.unmodifiable(actorPlayer.hand),
+          meldsBefore: List<Meld>.unmodifiable(actorPlayer.melds),
+          flowersBefore: List<String>.unmodifiable(actorPlayer.flowers),
+          opponentMeldsBefore: _snapshotOpponentMelds(),
+          opponentDiscardsBefore: _snapshotOpponentDiscards(),
+          offeredTile:
+              option.isRobbingKong ? _pendingSelfKong?.tile : lastDiscard,
+          chosenTile:
+              option.isRobbingKong ? _pendingSelfKong?.tile : lastDiscard,
+          fromSeat:
+              option.isRobbingKong ? _pendingSelfKong?.player : lastDiscarder,
+          offeredClaims: List<ClaimOption>.unmodifiable(offered),
+          chosenClaim: option,
+          wallRemaining: wall.length,
+        ),
+      );
+      _claimPassRecordedForWindow = true;
+    }
+
     if (option.isWin) {
       winnerIndex = option.player;
       winScore = option.score;
@@ -670,6 +844,15 @@ class TableEngine {
         );
         responsiblePayer = robbed;
         settledBaoReason = BaoReason.robbingKong;
+        if (players[robbed].isHuman && _lastHumanKongEventIndex != null) {
+          final idx = _lastHumanKongEventIndex!;
+          _humanEvents[idx] = _humanEvents[idx].copyWith(
+            causedDealIn: true,
+            dealInWinner: option.player,
+            triggeredBao: BaoReason.robbingKong,
+            baoBeneficiary: option.player,
+          );
+        }
         _pendingSelfKong = null;
         _log.add(
           '${players[option.player].seatWind.toUpperCase()} robs ${players[robbed].seatWind.toUpperCase()}\'s kong!',
@@ -680,6 +863,16 @@ class TableEngine {
         isRobbingKongWin = false;
         responsiblePayer = null;
         settledBaoReason = null;
+        if (lastDiscarder != null &&
+            players[lastDiscarder!].isHuman &&
+            !actorPlayer.isHuman &&
+            _lastHumanDiscardEventIndex != null) {
+          final idx = _lastHumanDiscardEventIndex!;
+          _humanEvents[idx] = _humanEvents[idx].copyWith(
+            causedDealIn: true,
+            dealInWinner: option.player,
+          );
+        }
         _log.add(
           '${players[option.player].seatWind.toUpperCase()} wins on the discard!',
         );
@@ -714,6 +907,18 @@ class TableEngine {
       feeder: from,
       addedTile: tile,
     );
+    if (players[from].isHuman &&
+        !p.isHuman &&
+        activeBao != null &&
+        activeBao!.payer == from &&
+        activeBao!.beneficiary == option.player &&
+        _lastHumanDiscardEventIndex != null) {
+      final idx = _lastHumanDiscardEventIndex!;
+      _humanEvents[idx] = _humanEvents[idx].copyWith(
+        triggeredBao: activeBao!.reason,
+        baoBeneficiary: option.player,
+      );
+    }
 
     lastDiscard = null;
     lastDiscarder = null;
@@ -734,6 +939,33 @@ class TableEngine {
     if (phase == TablePhase.playing) {
       _canDiscard = true;
     }
+  }
+
+  /// Records that the human player explicitly passed an offered claim window
+  /// so post-hand coaching can evaluate missed wins or valuable honor pongs.
+  void recordHumanClaimPass(List<ClaimOption> offeredClaims) {
+    if (phase != TablePhase.awaitingClaim ||
+        offeredClaims.isEmpty ||
+        _claimPassRecordedForWindow) {
+      return;
+    }
+    _claimPassRecordedForWindow = true;
+    final human = players[0];
+    _humanEvents.add(
+      PlayerDecisionEvent(
+        turn: _humanTurnCount == 0 ? 1 : _humanTurnCount,
+        kind: PlayerDecisionKind.claimPassed,
+        handBefore: List<String>.unmodifiable(human.hand),
+        meldsBefore: List<Meld>.unmodifiable(human.melds),
+        flowersBefore: List<String>.unmodifiable(human.flowers),
+        opponentMeldsBefore: _snapshotOpponentMelds(),
+        opponentDiscardsBefore: _snapshotOpponentDiscards(),
+        offeredTile: _pendingSelfKong?.tile ?? lastDiscard,
+        fromSeat: _pendingSelfKong?.player ?? lastDiscarder,
+        offeredClaims: List<ClaimOption>.unmodifiable(offeredClaims),
+        wallRemaining: wall.length,
+      ),
+    );
   }
 
   void _checkBaoAfterExposedMeld({
@@ -785,6 +1017,13 @@ class TableEngine {
     final aiClaims = pendingClaims
         .where((c) => !players[c.player].isHuman)
         .toList();
+    if (!_claimPassRecordedForWindow) {
+      final topAi = aiClaims.isEmpty ? null : aiClaims.first;
+      final eligibleHuman = eligibleClaimsFor(0, competingClaim: topAi);
+      if (eligibleHuman.isNotEmpty) {
+        recordHumanClaimPass(eligibleHuman);
+      }
+    }
     if (aiClaims.isEmpty) {
       declineAllClaims();
       return;
@@ -814,6 +1053,17 @@ class TableEngine {
     phase = TablePhase.playing;
     drawForCurrent();
   }
+
+  Map<int, List<Meld>> _snapshotOpponentMelds() => Map<int, List<Meld>>.unmodifiable({
+    for (final p in players)
+      if (!p.isHuman) p.seatIndex: List<Meld>.unmodifiable(p.melds),
+  });
+
+  Map<int, List<String>> _snapshotOpponentDiscards() =>
+      Map<int, List<String>>.unmodifiable({
+        for (final p in players)
+          if (!p.isHuman) p.seatIndex: List<String>.unmodifiable(p.discards),
+      });
 
   String _tileLabel(String tile) =>
       TileSet.isFlower(tile) ? tile : tile.toUpperCase();

@@ -10,16 +10,26 @@ class LudiColors {
   LudiColors._();
 
   // ── Canvas & Elevated Surfaces ──
+  static const Color ivoryTop = Color(0xFFFCFBF7);
   static const Color ivoryCanvas = Color(0xFFFAF8F2);
+  static const Color ivoryBottom = Color(0xFFF4F0E4);
   static const Color ivorySurface = Color(0xFFF3EFE4);
   static const Color ivoryElevated = Color(0xFFFFFFFF);
   static const Color warmBorder = Color(0xFFE8E2D5);
   static const Color warmBorderStrong = Color(0xFFD7CEBC);
   static const Color divider = Color(0xFFEFEAE0);
 
+  // ── Tactile Mahjong Tile Craft ──
+  static const Color tileIvoryTop = Color(0xFFFFFEFB);
+  static const Color tileIvoryBottom = Color(0xFFF5EFE2);
+  static const Color tileBevel = Color(0xFFD8CEB8);
+  static const Color jadeBack = Color(0xFF1F814E);
+  static const Color jadeBackDark = Color(0xFF145C36);
+
   // ── Jade Primary ──
   static const Color jade = Color(0xFF2E8B57);
   static const Color jadeBright = Color(0xFF3CA364);
+  static const Color jadeGlow = Color(0xFF47B874);
   static const Color jadeLip = Color(0xFF226B42);
   static const Color jadeDeep = Color(0xFF1C4F34);
   static const Color jadeTint = Color(0xFFEAF6EE);
@@ -28,6 +38,7 @@ class LudiColors {
   // ── Imperial Gold Accent ──
   static const Color gold = Color(0xFFD9A126);
   static const Color goldBright = Color(0xFFE8B949);
+  static const Color goldGlow = Color(0xFFF4CE5E);
   static const Color goldLip = Color(0xFFA87914);
   static const Color goldTint = Color(0xFFFFF6DE);
   static const Color goldBorder = Color(0xFFF0D58A);
@@ -90,8 +101,63 @@ class LudiShadows {
   ];
 }
 
+class _LudiFontKey {
+  const _LudiFontKey({
+    required this.fontSize,
+    required this.fontWeight,
+    required this.color,
+    required this.height,
+    required this.letterSpacing,
+    required this.decoration,
+    required this.decorationColor,
+    required this.fontStyle,
+  });
+
+  final double? fontSize;
+  final FontWeight? fontWeight;
+  final Color? color;
+  final double? height;
+  final double? letterSpacing;
+  final TextDecoration? decoration;
+  final Color? decorationColor;
+  final FontStyle? fontStyle;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is _LudiFontKey &&
+            other.fontSize == fontSize &&
+            other.fontWeight == fontWeight &&
+            other.color == color &&
+            other.height == height &&
+            other.letterSpacing == letterSpacing &&
+            other.decoration == decoration &&
+            other.decorationColor == decorationColor &&
+            other.fontStyle == fontStyle);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    fontSize,
+    fontWeight,
+    color,
+    height,
+    letterSpacing,
+    decoration,
+    decorationColor,
+    fontStyle,
+  );
+}
+
+const int _kMaxLudiFontCacheSize = 512;
+final Map<_LudiFontKey, TextStyle> _ludiFontCache = <_LudiFontKey, TextStyle>{};
+
 /// Unified font helper that preserves Latin Nunito while falling back directly
 /// to the bundled Hong Kong Traditional Chinese font without tofu flashes.
+///
+/// Results are memoized in a bounded cache so repeated calls during widget
+/// `build()` hit O(1) memory instead of allocating new `GoogleFonts` styles
+/// and pending futures every frame.
 TextStyle ludiFont({
   double? fontSize,
   FontWeight? fontWeight,
@@ -102,7 +168,20 @@ TextStyle ludiFont({
   Color? decorationColor,
   FontStyle? fontStyle,
 }) {
-  return GoogleFonts.nunito(
+  final key = _LudiFontKey(
+    fontSize: fontSize,
+    fontWeight: fontWeight,
+    color: color,
+    height: height,
+    letterSpacing: letterSpacing,
+    decoration: decoration,
+    decorationColor: decorationColor,
+    fontStyle: fontStyle,
+  );
+  final cached = _ludiFontCache[key];
+  if (cached != null) return cached;
+
+  final style = GoogleFonts.nunito(
     fontSize: fontSize,
     fontWeight: fontWeight,
     color: color,
@@ -112,6 +191,12 @@ TextStyle ludiFont({
     decorationColor: decorationColor,
     fontStyle: fontStyle,
   ).copyWith(fontFamilyFallback: LudiTheme.fontFamilyFallback);
+
+  if (_ludiFontCache.length >= _kMaxLudiFontCacheSize) {
+    _ludiFontCache.remove(_ludiFontCache.keys.first);
+  }
+  _ludiFontCache[key] = style;
+  return style;
 }
 
 /// Semantic typography presets built on [ludiFont].
@@ -216,7 +301,13 @@ class LudiTheme {
     );
   }
 
+  static ThemeData? _cachedLightTheme;
+
   static ThemeData buildLightTheme() {
+    return _cachedLightTheme ??= _createLightTheme();
+  }
+
+  static ThemeData _createLightTheme() {
     final textTheme = _buildTextTheme();
     return ThemeData(
       useMaterial3: true,
@@ -524,11 +615,26 @@ class _Ludi3DButtonState extends State<Ludi3DButton> {
               padding:
                   widget.padding ?? const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
-                color: faceColor,
+                color: effectiveBorder != null || (!enabled && !widget.isLoading)
+                    ? faceColor
+                    : null,
+                gradient: effectiveBorder == null && (enabled || widget.isLoading)
+                    ? LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color.lerp(faceColor, Colors.white, 0.12)!,
+                          faceColor,
+                        ],
+                      )
+                    : null,
                 borderRadius: BorderRadius.circular(widget.borderRadius),
                 border: effectiveBorder != null
                     ? Border.all(color: effectiveBorder, width: 1.5)
-                    : null,
+                    : Border.all(
+                        color: Colors.white.withAlpha(36),
+                        width: 1,
+                      ),
               ),
               alignment: Alignment.center,
               child: content,
@@ -656,4 +762,146 @@ class LudiBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shared responsive layout helpers so desktop/tablet web renders as a crisp
+/// centered editorial column while phones use natural edge-to-edge padding.
+class LudiResponsive {
+  LudiResponsive._();
+
+  static const double maxContentWidth = 600.0;
+
+  static Widget constrained({
+    required Widget child,
+    double maxWidth = maxContentWidth,
+  }) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Crisp, luminous Warm Ivory canvas with a delicate Hong Kong Mahjong
+/// geometric tile-lattice watermark and soft emerald-jade ambient glow.
+///
+/// Wrapped in a [RepaintBoundary] with `shouldRepaint => false` so scrolling
+/// or ticking child animations never re-rasterize the backdrop.
+class LudiIvoryBackdrop extends StatelessWidget {
+  const LudiIvoryBackdrop({super.key, this.showLattice = true});
+
+  final bool showLattice;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: RepaintBoundary(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  LudiColors.ivoryTop,
+                  LudiColors.ivoryCanvas,
+                  LudiColors.ivoryBottom,
+                ],
+                stops: [0.0, 0.55, 1.0],
+              ),
+            ),
+            child: CustomPaint(
+              painter: _IvoryLatticePainter(showLattice: showLattice),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IvoryLatticePainter extends CustomPainter {
+  const _IvoryLatticePainter({required this.showLattice});
+
+  final bool showLattice;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+
+    // Top-right soft jade ambient glow
+    final topRightCenter = Offset(size.width * 0.88, size.height * 0.08);
+    final jadeRadius = (size.shortestSide * 0.72).clamp(220.0, 480.0);
+    canvas.drawCircle(
+      topRightCenter,
+      jadeRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            LudiColors.jade.withAlpha(22),
+            LudiColors.jadeTint.withAlpha(10),
+            LudiColors.jade.withAlpha(0),
+          ],
+          stops: const [0.0, 0.45, 1.0],
+        ).createShader(
+          Rect.fromCircle(center: topRightCenter, radius: jadeRadius),
+        ),
+    );
+
+    // Lower-left warm imperial gold ambient mist
+    final lowerLeftCenter = Offset(size.width * 0.12, size.height * 0.68);
+    final goldRadius = (size.shortestSide * 0.65).clamp(200.0, 440.0);
+    canvas.drawCircle(
+      lowerLeftCenter,
+      goldRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            LudiColors.goldBright.withAlpha(20),
+            LudiColors.goldTint.withAlpha(8),
+            LudiColors.gold.withAlpha(0),
+          ],
+          stops: const [0.0, 0.5, 1.0],
+        ).createShader(
+          Rect.fromCircle(center: lowerLeftCenter, radius: goldRadius),
+        ),
+    );
+
+    if (!showLattice) return;
+
+    // Subtle geometric Mahjong tile-lattice filigree (lightweight, crisp at
+    // both 390px phone and 1440px desktop viewports)
+    final latticePaint = Paint()
+      ..color = LudiColors.jadeDeep.withAlpha(10)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+
+    const double cellW = 54.0;
+    const double cellH = 72.0;
+    final cols = (size.width / cellW).ceil() + 1;
+    final rows = (size.height / cellH).ceil() + 1;
+
+    final path = Path();
+    for (var r = 0; r < rows; r++) {
+      final offsetX = (r.isOdd ? cellW * 0.5 : 0.0);
+      final cy = r * cellH;
+      for (var c = -1; c < cols; c++) {
+        final cx = c * cellW + offsetX;
+        // Minimal rounded tile silhouette / diamond motif
+        path.addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset(cx, cy), width: 22, height: 30),
+            const Radius.circular(4),
+          ),
+        );
+      }
+    }
+    canvas.drawPath(path, latticePaint);
+  }
+
+  @override
+  bool shouldRepaint(_IvoryLatticePainter oldDelegate) =>
+      oldDelegate.showLattice != showLattice;
 }
